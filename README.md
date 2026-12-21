@@ -11,6 +11,25 @@ renderer on deko3d. No emulator. Built on
 
 This repository contains no game files. You need your own copy of the game: the Xbox 360 disc and its title update 2.
 
+> [!IMPORTANT]
+> **No game data is included, and none ever will be.** You need your own Xbox 360 disc of Blur and its title update 2.
+> The web installer and the build read your files on your own computer; what they produce is yours alone and must not
+> be shared. This fork publishes no NRO either: it contains the game's recompiled code, so you build it yourself.
+
+> [!NOTE]
+> **This fork (branch `sw1-sw2`)** is ChanseyIsTheBest's blur-nx 1.0.2 with four-player split screen at 30 fps as the
+> goal, on **Switch 1** and as a native **Switch 2** (kaiHEN) build:
+> - **Switch 1** ([docs/switch1.md](docs/switch1.md)): a guarded docked CPU boost to 1785 MHz (70 °C heat guard, 50 %
+>   battery floor, off with `no-docked-boost.flag`), a PGO + LTO build and render-thread ports from pgr4-nx. Four
+>   players: 24-30.5 fps (Amboy locked at 30) where 1.0.2 ran at 13-15.
+> - **Switch 2** ([docs/switch2.md](docs/switch2.md)): built with ounce-devkit and drako3d; 30 fps in four-player split
+>   screen at 972p with SMAA.
+> - **Both:** face buttons by letter (`input_xbox_layout = false`), everything unlocked (`blur_unlock_all = true`, with
+>   blursave-editor's save layout), a bicubic upscale.
+>
+> Tested with scripted virtual controllers only, not yet with physical ones. Everything else here is upstream blur-nx
+> by ChanseyIsTheBest.
+
 ## Playing it on the Switch
 
 1. Open the web installer: **https://chanseyisthebest.github.io/blur-nx-installer/**
