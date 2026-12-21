@@ -109,14 +109,17 @@ public:
     // Without a blur.toml next to the NRO, the player's default one is written there.
     std::string_view DefaultConfigFile() const override {
 #if defined(BLUR_BUILTIN_CONFIG) && REX_PLATFORM_SWITCH2
-        // blur-nx Switch 2 (2026-12-21): the docked picture at 972 with SMAA, as it was measured there (30 fps in
-        // four-player split screen, GPU 10-12.5 ms). Switch 1's defaults are 720 without SMAA.
+        // blur-nx Switch 2 (2026-12-21): the docked picture at the full 1080 with SMAA and the game's 4x MSAA, the
+        // most the build renders (measured docked: four-player Barcelona with power-ups 29.9 fps mean, GPU 24-29 ms;
+        // the short dips on explosions are the render thread, not the GPU). Switch 1's defaults are 720 without SMAA.
         static const std::string sw2 = [] {
             std::string text(kBlurPlayerConfig);
             for (const auto& [from, to] : {std::pair<std::string, std::string>{"banjo_renut_render_height_docked = 720",
-                                                                               "banjo_renut_render_height_docked = 972"},
+                                                                               "banjo_renut_render_height_docked = 1080"},
                                            std::pair<std::string, std::string>{"banjo_renut_smaa = false",
-                                                                               "banjo_renut_smaa = true"}})
+                                                                               "banjo_renut_smaa = true"},
+                                           std::pair<std::string, std::string>{"msaa_level = 1",
+                                                                               "msaa_level = 4"}})
                 if (const size_t at = text.find(from); at != std::string::npos) text.replace(at, from.size(), to);
             return text;
         }();

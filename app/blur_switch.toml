@@ -18,7 +18,7 @@ banjo_renut_render_height_handheld = 720
 
 # The height of the 3D image on the TV: 720 (1280x720), 792, 864, 900, 936, 972 (1728x972), 1008 or 1080 (1920x1080).
 # Lower is faster; the HUD and text are drawn at 1080p and the 3D image is scaled up with a bicubic filter. Switch 1:
-# 720 (the default), which holds 30 fps in four-player split screen. Switch 2: 972 (its default) has room to spare.
+# 720 (the default), which holds 30 fps in four-player split screen. Switch 2: 1080 (its default).
 banjo_renut_render_height_docked = 720
 
 # SMAA edge smoothing on the 3D image (the HUD and text stay sharp). Not the game's own picture; costs GPU time
@@ -26,7 +26,8 @@ banjo_renut_render_height_docked = 720
 banjo_renut_smaa = false
 
 # The game's own edge smoothing (MSAA, 4x on the Xbox 360): 1 = none (the default, with SMAA above: the fastest),
-# 2 = 2x, 4 = the game's 4x (smoother edges, more GPU time: about 9 % lower frame rate than none).
+# 2 = 2x, 4 = the game's 4x (smoother edges, more GPU time: about 9 % lower frame rate than none on a Switch 1).
+# Switch 2: 4 by default.
 msaa_level = 1
 
 # Face buttons by letter (the Switch's A is A, B is B, X is X, Y is Y), as in other Switch games: the default since

@@ -3,8 +3,9 @@
 This fork builds blur-nx as native **Nintendo Switch 2** homebrew with
 [ounce-devkit](https://github.com/ouncebrew/ounce-devkit) (libounce in place of libnx) and
 [drako3d](https://github.com/ouncebrew/drako3d) (deko3d's API for the Switch 2's Ampere GPU), run from the Homebrew Menu
-under kaiHEN. It holds
-30 fps in four-player split screen at 972p with SMAA. Build notes and the toolchain:
+under kaiHEN. Docked it renders the full 1080p with SMAA and the game's 4x MSAA, and holds 30 fps in four-player split
+screen (Barcelona with every player firing power-ups: 29.9 fps on average; short dips on big explosions come from the
+render thread, not the GPU, so a lower resolution does not remove them). Build notes and the toolchain:
 [switch2/README.md](../switch2/README.md).
 
 No game data is included. The game files are the same as for the Switch 1 build: upstream's
@@ -50,9 +51,10 @@ No game data is included. The game files are the same as for the Switch 1 build:
   service wedges kaiHEN. So the Switch 1's docked CPU boost is not in this build, and needs no guard.
 - **Switch 1's render-thread ports** (pgr4-nx 572, 573, 643) and the no-late-snap change are compiled in but off by
   default here, so the build runs as it was measured.
-- **Defaults** written to a new `blur.toml`: docked 3D image at 972 with SMAA (Switch 1: 720 without), buttons by
-  letter, `blur_unlock_all = true`, the bicubic upscale. The numbers above were measured with the bilinear upscale;
-  set `banjo_renut_upscale_filter = 0` in `blur.toml` for exactly that.
+- **Defaults** written to a new `blur.toml`: docked 3D image at 1080 (the most the build renders: the docked height
+  is capped at 1080 and the output is 1920x1080) with SMAA and `msaa_level = 4` (Switch 1: 720 without either). A
+  `blur.toml` from an earlier build keeps its values: delete it to get these. Buttons by
+  letter, `blur_unlock_all = true`, the bicubic upscale. 
 
 ## Installing
 
