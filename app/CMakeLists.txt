@@ -1215,15 +1215,17 @@ if(REXGLUE_PLATFORM_SWITCH)
     # 2026-11-18: version 1.0.0, the first release (the web installer, blur-nx-installer).
     # 2026-11-21: version 1.0.1, banjo_deko3d_copy_run_barriers off (GitHub issue #5: the car's ghosting and warping).
     # 2026-11-26: version 1.0.2, GitHub issue #9 (the crash while saving after a race; saves set aside while rewritten).
+    # 2026-12-21: version 1.1.0 (this fork: the Switch 1 boost and the native Switch 2 build, docs/switch1.md and
+    # docs/switch2.md).
     # The NRO keeps its path (sdmc:/switch/blur-nx/blur-nx.nro): Sphaira's forwarder id comes from it (05A5D8E1BAA3E000),
     # and the four-core NPDM is written for that id (RexSwitchEnsureForwarderNpdm).
     if(REXGLUE_PLATFORM_SWITCH2)
         # blur-nx Switch 2 (kaiHEN, drako3d): its own name and version in hbmenu.
         set(_blur_nro_name "${RENUT_GAME_NAME} (Switch 2)")
-        set(_blur_nro_version "1.0.2-sw2.1")
+        set(_blur_nro_version "1.1.0-sw2")
     else()
         set(_blur_nro_name "${RENUT_GAME_NAME}")
-        set(_blur_nro_version "1.0.2")
+        set(_blur_nro_version "1.1.0")
     endif()
     rexglue_switch_add_nro(renut
         NAME "${_blur_nro_name}"  # port 193: set once, above
