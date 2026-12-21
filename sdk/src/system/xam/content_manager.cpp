@@ -11,6 +11,7 @@
 
 #include <algorithm>  // blur-nx 1.0.2: SameFolder
 #include <array>
+#include <atomic>     // blur-nx (2026-12-21): the open hook
 #include <cstdio>     // blur-nx 1.0.2: SameFiles
 #include <cstring>
 #include <queue>
@@ -68,6 +69,10 @@ static const char* kGameUserContentDirName = "profile";
 static const char* kGameContentHeaderDirName = "Headers";
 
 static int content_device_id_ = 0;
+
+static std::atomic<ContentOpenHook> g_content_open_hook{nullptr};  // blur-nx (2026-12-21)
+
+void SetContentOpenHook(ContentOpenHook hook) { g_content_open_hook.store(hook); }
 
 namespace {
 
@@ -652,6 +657,9 @@ X_RESULT ContentManager::OpenContent(const std::string_view root_name, uint64_t 
     REXSYS_WARN("[save] open '{}': {} does not exist", data.file_name(),
                 rex::path_to_utf8(package_path));
     return X_ERROR_FILE_NOT_FOUND;
+  }
+  if (package_file.empty()) {
+    if (const auto hook = g_content_open_hook.load()) hook(data.file_name(), package_path);
   }
   // What the game will find inside. If this says EMPTY and the profile is then reported as damaged, the
   // failure was in saving; if it lists the files with their sizes, the failure is in reading them or in

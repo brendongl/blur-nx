@@ -218,6 +218,7 @@ set(RENUT_SOURCES
     src/blur_small_alloc.cpp  # blur-nx (2026-11-17, #220: small C++ allocations per thread, Switch)
     src/blur_lzx_native.cpp
     src/blur_job_wake.cpp  # blur-nx (2026-11-13, #34)
+    src/blur_unlock.cpp  # blur-nx (2026-12-21): blur_unlock_all, the whole game unlocked for split screen
     # blur-nx 1.0.1 (2026-11-21): the movies as H.265 (NAME.bik.hevc beside the game's .bik, rex/filesystem/sfd_hevc.h).
     src/cpu/blur_bink_hevc.cpp
     # katamari-nx (2026-10-31): DLC packages in the "dlc" folder next to the NRO installed at start (reNut upstream's).

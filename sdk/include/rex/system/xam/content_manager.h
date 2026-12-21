@@ -237,6 +237,11 @@ class ContentManager {
   std::vector<std::filesystem::path> rewriting_;
 };
 
+// blur-nx (2026-12-21): called when the game opens a save kept as a folder, before it is mounted, so a title can
+// adjust it first (blur-nx's blur_unlock_all, app/src/blur_unlock.cpp). Not called for packages read in place.
+using ContentOpenHook = void (*)(std::string_view file_name, const std::filesystem::path& folder);
+void SetContentOpenHook(ContentOpenHook hook);
+
 }  // namespace xam
 }  // namespace system
 }  // namespace rex
