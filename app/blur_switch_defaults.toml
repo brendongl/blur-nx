@@ -467,9 +467,10 @@ banjo_renut_portrait_msaa_samples = 2
 # (rounded to a multiple of 9: 648, 702, 756, 810, 864, 900, ...; read at start). configs/banjo_renut_native_720p.toml
 # is the game's own 720p.
 banjo_renut_display_height_docked = 1080
-# The upscale: 0 = bilinear (your choice, every config: one sample a pixel, the cheapest), 1 = bicubic Catmull-Rom
-# (sharper, five samples a pixel).
-banjo_renut_upscale_filter = 0
+# The upscale: 0 = bilinear (one sample a pixel, the cheapest), 1 = bicubic Catmull-Rom (sharper, five samples a
+# pixel). Bicubic by default since 2026-12-21: the docked 3D image is 720 by default, and bicubic costs about 0.75 ms a
+# frame on a Switch 1.
+banjo_renut_upscale_filter = 1
 # Your call (2026-10-21, package 36z2): no extra mip level for textures drawn above 1x (docked: the 3D image at 1.2x,
 # the HUD at 1.5x; about 4 ms a docked frame in 36z). NOT exact docked: the blur passes read the full-size image only,
 # as handheld and the game's 720p do. No effect in handheld. configs/banjo_renut_host_mips_on.toml puts them back.
