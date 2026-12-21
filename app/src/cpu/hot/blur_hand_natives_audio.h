@@ -16,7 +16,9 @@
 
 // blur-nx (2026-11-17): a virtual call from a native: on the Switch through the site-cached dispatch (CG-08; the site arguments are not
 // read there), elsewhere the plain dispatch (so the PC's indirect-call census never sees a site no bctrl has).
-#if defined(__SWITCH__) && !defined(REX_SITE_CACHE_OFF)
+// blur-nx sw2 (2026-12-21): not on the Switch 2 build. Its GCC 16 refuses a site cache inside these templates (an inline
+// function's static goes into a COMDAT group, and the section then mixes COMDAT and plain members: "section type conflict").
+#if defined(__SWITCH__) && !defined(__SWITCH2__) && !defined(REX_SITE_CACHE_OFF)
 #define BLUR_CALL_VIRTUAL(fn) REX_CALL_INDIRECT_FUNC_AT(0, 0, fn)
 #else
 #define BLUR_CALL_VIRTUAL(fn) REX_CALL_INDIRECT_FUNC(fn)

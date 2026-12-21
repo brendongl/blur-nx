@@ -30,7 +30,7 @@ target_include_directories(rexinput PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>
 )
 if(REXGLUE_PLATFORM_SWITCH)
-    target_sources(rexinput PRIVATE switch/switch_input_driver.cpp)
+    target_sources(rexinput PRIVATE switch/switch_input_driver.cpp switch/net_pads_switch.cpp)
 elseif(WIN32)
     target_sources(rexinput PRIVATE sdl/sdl_input_driver.cpp xinput/xinput_input_driver.cpp)
 else()

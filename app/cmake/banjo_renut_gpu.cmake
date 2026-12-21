@@ -46,10 +46,22 @@ if(REXGLUE_PLATFORM_SWITCH)
     set(PLUME_DEKO3D ON CACHE BOOL "deko3d back end (Switch)" FORCE)
     # The host shaders' deko3d blobs (gpu.cmake renut_host_shader) need the PC tools tools/deko3d_build_tools.sh builds.
     set(BANJO_DEKO3D_HOST_SHADERS ON)
+    if(REXGLUE_PLATFORM_SWITCH2)
+        # blur-nx Switch 2 (from RAM-1EL/murasama): drako3d (deko3d's API for the Switch 2 GPU) in deko3d's place,
+        # uam2rt (glslang -> SPIR-V -> DKSH) on the console in uam's (switch2/drako), uam2 for the host shaders, and
+        # SPIRV-Cross built on Linux into out/deko3d_tools/spirv-cross-build. Not forced: -D... for other locations.
+        set(PLUME_DEKO3D_DRAKO ON CACHE BOOL "" FORCE)
+        set(PLUME_DRAKO_DIR "${CMAKE_SOURCE_DIR}/../switch2/drako" CACHE PATH "" FORCE)
+        set(PLUME_DRAKO_GLSLANG_PREFIX "${CMAKE_SOURCE_DIR}/../out/shaderkit-switch2/prefix" CACHE PATH "")
+        set(BANJO_DEKO3D_SPIRV_CROSS "${CMAKE_SOURCE_DIR}/../out/deko3d_tools/spirv-cross-build/spirv-cross" CACHE FILEPATH
+            "SPIRV-Cross for the deko3d host shaders")
+        set(BANJO_DEKO3D_UAM "${DEVKITPRO}/tools/bin/uam2" CACHE FILEPATH "uam2 for the drako3d host shaders")
+    else()
     set(BANJO_DEKO3D_SPIRV_CROSS "${CMAKE_SOURCE_DIR}/../out/deko3d_tools/spirv-cross-build/spirv-cross.exe" CACHE FILEPATH
         "SPIRV-Cross for the deko3d host shaders (tools/deko3d_build_tools.sh)")
     set(BANJO_DEKO3D_UAM "${CMAKE_SOURCE_DIR}/../out/deko3d_tools/uam-build/uam.exe" CACHE FILEPATH
         "uam (thirdparty/uam built for the PC) for the deko3d host shaders (tools/deko3d_build_tools.sh)")
+    endif()
     foreach(_banjo_tool BANJO_DEKO3D_SPIRV_CROSS BANJO_DEKO3D_UAM)
         if(NOT EXISTS "${${_banjo_tool}}")
             message(FATAL_ERROR "No ${${_banjo_tool}}: run tools/deko3d_build_tools.sh first")
@@ -70,6 +82,11 @@ if(REXGLUE_PLATFORM_SWITCH)
         "The deko3d GLSL package's source (tools/deko3d_shader_package.py)" FORCE)
     set(BANJO_RENUT_SHADER_CACHE_CPP "${_banjo_renut_shaders}/shader_cache_switch.cpp" CACHE FILEPATH
         "Renut's shader cache for the Switch build (from a PC build: tools/renut_switch_shader_cache.py)" FORCE)
+    if(REXGLUE_PLATFORM_SWITCH2 AND BANJO_RENUT_RELEASE_SHADERS AND NOT EXISTS "${BANJO_RENUT_SHADER_CACHE_CPP}")
+        # blur-nx Switch 2: no PC build here; the built-in table is empty and every shader's numbers come from the
+        # installer's version 2 package beside the NRO.
+        set(BANJO_RENUT_SHADER_CACHE_CPP "${CMAKE_SOURCE_DIR}/../switch2/empty_shader_cache_switch.cpp" CACHE FILEPATH "" FORCE)
+    endif()
     function(banjo_renut_shader_cache_override TARGET)
         if(NOT EXISTS "${BANJO_RENUT_SHADER_CACHE_CPP}")
             message(FATAL_ERROR "No ${BANJO_RENUT_SHADER_CACHE_CPP}: build the PC tree first, then run "

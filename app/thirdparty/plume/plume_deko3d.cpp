@@ -1965,8 +1965,12 @@ namespace plume {
         usage.txqMask = uint32_t(strtoul(field("txq=").c_str(), nullptr, 16));  // banjo-nx (2026-10-19)
         if (const std::string twin = field("twin="); !twin.empty())  // banjo-nx (2026-11-23): one register (twinsel)
             usage.twinRegPlusOne = uint32_t(strtoul(twin.c_str(), nullptr, 10)) + 1;
-        // texb=k:textureWord:samplerWord,... in binding order
-        const std::string texb = field("texb=");
+        // texb=k:textureWord:samplerWord,... in binding order (texp=: the same with push constant words, drako3d)
+        std::string texb = field("texb=");
+        if (texb.empty()) {
+            texb = field("texp=");
+            usage.texFromPush = !texb.empty();
+        }
         size_t q = 0;
         while (q < texb.size()) {
             const size_t comma = texb.find(',', q);
@@ -3186,6 +3190,7 @@ namespace plume {
             p->uboMask[i] = stages[i]->usage.uboMask;
             p->ssboMask[i] = stages[i]->usage.ssboMask;
             p->texBindings[i] = stages[i]->usage.texBindings;
+            p->texFromPush[i] = stages[i]->usage.texFromPush;
             p->txqMask[i] = stages[i]->usage.txqMask;
             p->boundTextures = p->boundTextures || !p->texBindings[i].empty();
             for (const Deko3DShaderUsage::TexBinding &b : p->texBindings[i]) {  // banjo-nx (2026-10-27)
@@ -3397,6 +3402,8 @@ namespace plume {
             p->shader = loadVariant(shader, desc.specConstants, desc.specConstantsCount);
             p->uboMask = shader->usage.uboMask;
             p->ssboMask = shader->usage.ssboMask;
+            if (shader->usage.texFromPush)
+                p->texBindings = shader->usage.texBindings;
         }
         p->valid = p->shader != nullptr;
         return p;
@@ -3534,6 +3541,7 @@ namespace plume {
     }
 };
 
+#if !defined(PLUME_DEKO3D_DRAKO)  // Switch 2: drako3d submits through its own path, no libnx gpfifo ioctl
 // blur-nx (2026-11-18, the map-load crashes: Video::KickLocked -> dkQueueSubmitCommands or dkQueueFlush ->
 // dk::detail::RaiseError(DkResult_Fail) -> diagAbortWithResult, Atmosphère's 2359-0001). deko3d 0.5.0 raises that error
 // when libnx's gpfifo kickoff fails and the channel holds no error notification: Queue::appendGpfifoEntries and
@@ -3656,3 +3664,4 @@ extern "C" __attribute__((used)) Result __wrap_nvioctlChannel_KickoffPb(u32 fd, 
     }
     return s;
 }
+#endif  // !PLUME_DEKO3D_DRAKO

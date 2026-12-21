@@ -140,7 +140,7 @@ def sampler_variant(expr, temps):
     return expr, 0
 
 
-def convert(src, stage, ubo_map, sampler_words='ids'):
+def convert(src, stage, ubo_map, sampler_words='ids', push_textures=False):
     text = src.replace('\r\n', '\n')
     notes = []
     # Game shaders (sampler words in handle form): textures whose words are plain SharedConstants reads are bound
@@ -156,6 +156,53 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
     # bound, uam emits the multisampled TLDS.LZ form, which it decodes.
     ms_bound = {}  # index expression -> (binding, sampler type)
     temps = {m.group(1): m.group(2).strip() for m in re.finditer(r'^\s*uint (_\d+) = ([^;]+);', src, re.M)}
+
+    # Host shaders on drako3d (push_textures): uam2's GLSL frontend has no GL_ARB_bindless_texture, so a texture whose
+    # index (and sampler index) is a push constant is a bound texture too: binding k = (sampler type, texture word,
+    # sampler word) with byte offsets in the push constants; the back end binds the handles per draw or dispatch from
+    # its copy of the push constants (texp=, plume_deko3d).
+    push_offsets = {}
+    push_name = None
+    if push_textures:
+        pm = re.search(r'^layout\(push_constant, std430\) uniform \w+\n\{\n(.*?)\n\} (\w+);', src, re.M | re.S)
+        if pm:
+            push_name = pm.group(2)
+            sizes = {'float': (4, 4), 'uint': (4, 4), 'int': (4, 4), 'vec2': (8, 8), 'uvec2': (8, 8), 'ivec2': (8, 8),
+                     'vec3': (12, 16), 'uvec3': (12, 16), 'ivec3': (12, 16), 'vec4': (16, 16), 'uvec4': (16, 16),
+                     'ivec4': (16, 16)}
+            off = 0
+            for line in pm.group(1).split('\n'):
+                fm = re.match(r'\s*(\w+) (\w+);\s*$', line)
+                if not fm or fm.group(1) not in sizes:
+                    break  # (fields after one this does not lay out are not used as indices)
+                size, align = sizes[fm.group(1)]
+                off = (off + align - 1) // align * align
+                push_offsets[fm.group(2)] = off
+                off += size
+
+    def push_word_offset(expr):
+        for _ in range(8):
+            e = strip_index_mask(expr.strip())
+            while e.startswith('(') and e.endswith(')') and matching(e, 0, '(', ')') == len(e) - 1:
+                e = e[1:-1].strip()
+            m = re.fullmatch(r'(?:uint\()?(?:floatBitsToUint\()?' + re.escape(push_name or '@') + r'\.(\w+)\)?\)?', e)
+            if m and m.group(1) in push_offsets:
+                return push_offsets[m.group(1)]
+            if e in temps:
+                expr = temps[e]
+                continue
+            return None
+        return None
+
+    pbindings = {}
+
+    def pbind(stype, t_off, s_off):
+        key = (stype, t_off, s_off)
+        if key not in pbindings:
+            if len(pbindings) >= 32:
+                return None
+            pbindings[key] = len(pbindings)
+        return f'dk_tex_b{pbindings[key]}'
 
     def bind(stype, t_off, s_off, variant=0):
         key = (stype, t_off, s_off, variant)
@@ -222,6 +269,11 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
                         var = bind(m.group(0)[:-1], t_off, s_off, s_variant)
                     elif s_variant:
                         s_expr = f'(({s_word}) + {s_variant << 20}u)'
+                elif push_name:
+                    t_off = push_word_offset(t_expr)
+                    s_off = push_word_offset(s_expr)
+                    if t_off is not None and s_off is not None:
+                        var = pbind(m.group(0)[:-1], t_off, s_off)
                 out.append(var if var else f'{m.group(0)}dkh({t_expr}, {s_expr}))')
                 pos = close_i + 1
             else:
@@ -248,6 +300,10 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
                 t_off = shared_word_offset(expr, temps)
                 if t_off is not None:
                     var = bind(textures[m.group(1)], t_off, None)
+            elif push_name:
+                t_off = push_word_offset(expr)
+                if t_off is not None:
+                    var = pbind(textures[m.group(1)], t_off, None)
             # A texture alone (texelFetch, textureSize, textureQueryLevels) uses no sampler: bound with sampler 0, or
             # bindless with the word as it is, whose low 20 bits are the image id (the hardware ignores the sampler half
             # for these), a handle Ryujinx's shader translator follows straight to the constant buffer.
@@ -390,7 +446,9 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
     for m in re.finditer(r'layout\(binding = (\d+), std430\) (?:\w+ )*buffer \w+\n\{.*?\n\} \w+(?:\[(\d+)\])?;', text, re.S):
         for k in range(int(m.group(2) or 1)):
             ssbo_mask |= 1 << (int(m.group(1)) + k)
-    bindless = textures and ('dkh(' in text or 'uvec2(uint(' in text)
+    # (blur-nx sw2: the texture-alone bindless form is a sampler constructor of a uvec2; a plain "uvec2(uint(" of other
+    # arithmetic, as gl_SampleID's in edram_inherit_dst_ms_ps, is not bindless)
+    bindless = textures and ('dkh(' in text or re.search(r'sampler\w*\(uvec2\(uint\(', text) is not None)
     # tex=1 also for bound multisampled textures: their handles index the same image descriptor set, which plume binds
     # only for pipelines that read textures.
     meta = f'// banjo-dk ubo=0x{ubo_mask:x} ssbo=0x{ssbo_mask:x} tex={1 if (bindless or ms_bound) else 0}'
@@ -398,6 +456,12 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
         meta += f' msb={len(ms_bound)}'
     if vin:
         meta += ' vin=' + ','.join(map(str, vin))
+    if pbindings:
+        if bindings:
+            raise Unsupported('bound textures from both the shared constants and the push constants')
+        # push-bound textures: binding:texture word:sampler word (byte offsets in the push constants; 65535 = none)
+        meta += ' texp=' + ','.join(f'{k}:{t}:{65535 if s is None else s}'
+                                    for (_, t, s), k in sorted(pbindings.items(), key=lambda kv: kv[1]))
     if bindings:
         # bound textures: binding:texture word:sampler word (byte offsets in SharedConstants; 65535 = no sampler), then
         # the sampler's variant when it has one (vivapinata-nx)
@@ -424,6 +488,10 @@ def convert(src, stage, ubo_map, sampler_words='ids'):
         extra.append(f'layout(binding = {k}) uniform {stype} dk_tex_b{k};')
     for k, stype in sorted(ms_bound.values()):
         extra.append(f'layout(binding = {k}) uniform {stype} dk_ms_b{k};')
+    if pbindings and ms_bound:
+        raise Unsupported('push-bound textures and bound multisampled textures in one shader')
+    for (stype, _, _), k in sorted(pbindings.items(), key=lambda kv: kv[1]):
+        extra.append(f'layout(binding = {k}) uniform {stype} dk_tex_b{k};')
     lines[1:1] = extra
     return '\n'.join(lines), notes
 

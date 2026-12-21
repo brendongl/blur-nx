@@ -30,7 +30,10 @@
  * banjo_code_blocks = false in katamari.toml turns it off. The cvars aren't read yet, so this looks at the file itself; the
  * cvar is in guest_memory_switch.cpp, so the key is known. The built-in defaults can't turn it off.
  */
-#if defined(__SWITCH__)
+#if defined(__SWITCH2__)
+// Switch 2 (kaiHEN): svcMapProcessCodeMemory / svcSetProcessMemoryPermission (0x77/0x73) kill the process: no remap.
+extern "C" const char* RexCodeBlocksStatus(void) { return "[code blocks] off (Switch 2)"; }
+#elif defined(__SWITCH__)
 
 #include <malloc.h>
 #include <stdio.h>

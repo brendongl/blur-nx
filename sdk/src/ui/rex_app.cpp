@@ -9,6 +9,7 @@
  *              See LICENSE file in the project root for full license text.
  */
 
+#include <rex/ui/switch_boot_mark.h>
 #include <rex/rex_app.h>
 
 #include <cstdlib>
@@ -60,6 +61,24 @@ Result appletUnlockExit(void);
 #endif
 
 #include <fmt/format.h>
+#if REX_PLATFORM_SWITCH2
+#include <rex/ui/switch_perf_hud.h>
+namespace rex::ui {
+std::unique_ptr<ImGuiDialog> CreatePerfHud(ImGuiDrawer* drawer);  // overlay/perf_hud.cpp
+}
+namespace {
+// Switch 2 port: the performance counter (L3 + R3). Created and destroyed on the UI thread only.
+rex::ui::ImGuiDrawer* g_perf_hud_drawer = nullptr;
+std::unique_ptr<rex::ui::ImGuiDialog> g_perf_hud;
+}  // namespace
+void rex::ui::TogglePerfHud() {
+  if (g_perf_hud) {
+    g_perf_hud.reset();
+  } else if (g_perf_hud_drawer) {
+    g_perf_hud = CreatePerfHud(g_perf_hud_drawer);
+  }
+}
+#endif
 #include <imgui.h>
 
 #include <algorithm>
@@ -133,8 +152,12 @@ system::AchievementManager& ReXApp::achievements() const {
 bool ReXApp::OnInitialize() {
   if (!SetupEnvironment())
     return false;
-  if (!SetupPresentation())
+  REX_BOOT_MARK("environment ready; presentation (window, Vulkan, swapchain)");
+  if (!SetupPresentation()) {
+    REX_BOOT_MARK("presentation FAILED");
     return false;
+  }
+  REX_BOOT_MARK("presentation ready");
 
   auto paths = OnFinalizePaths(resolved_defaults_, MakeResumeCallback());
   if (!paths) {
@@ -143,8 +166,12 @@ bool ReXApp::OnInitialize() {
     return true;
   }
 
-  if (!ConstructRuntime(*paths))
+  REX_BOOT_MARK("runtime (memory, kernel, game files)");
+  if (!ConstructRuntime(*paths)) {
+    REX_BOOT_MARK("runtime FAILED");
     return false;
+  }
+  REX_BOOT_MARK("runtime ready; launching the game");
   LaunchModule();
   return true;
 }
@@ -238,6 +265,7 @@ bool ReXApp::SetupEnvironment() {
   }
 
   rex::InitLogging(log_config);
+  REX_BOOT_MARK("log file open");
   rex::RegisterLogLevelCallback();
 
   log_sink_ = std::make_shared<rex::LogCaptureSink>();
@@ -382,7 +410,7 @@ bool ReXApp::ConstructRuntime(const PathConfig& paths) {
 
   OnPostSetup();
 
-#if REX_PLATFORM_SWITCH
+#if REX_PLATFORM_SWITCH && !REX_PLATFORM_SWITCH2  // exception_handler_switch.cpp, Switch 1 only
   // Diagnostic only; does nothing unless neon_probe.flag is in the log folder.
   RexSwitchNeonProbe();
 #endif
@@ -483,6 +511,9 @@ void ReXApp::SetupOverlays(rex::ui::Presenter* presenter, rex::ui::ImmediateDraw
   // gated eager font upload in SetImmediateDrawer is skipped (font uploads
   // lazily on the first Draw instead).
   imgui_drawer_->SetPresenterAndImmediateDrawer(presenter, drawer);
+#if REX_PLATFORM_SWITCH2
+  g_perf_hud_drawer = imgui_drawer_.get();
+#endif
   rex::ui::RegisterBind("bind_debug_overlay", "F3", "Toggle debug overlay", [this] {
     if (debug_overlay_) {
       debug_overlay_.reset();
@@ -717,6 +748,10 @@ void ReXApp::OnDestroy() {
   settings_overlay_.reset();
   console_overlay_.reset();
   debug_overlay_.reset();
+#if REX_PLATFORM_SWITCH2
+  g_perf_hud.reset();
+  g_perf_hud_drawer = nullptr;
+#endif
   if (imgui_drawer_) {
     imgui_drawer_->SetPresenterAndImmediateDrawer(nullptr, nullptr);
     imgui_drawer_.reset();

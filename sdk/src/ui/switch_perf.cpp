@@ -328,6 +328,9 @@ void LimitOfMapping(u64* used_mb, u64* cap_mb, u64* process_mb, u64* total_mb) {
     *total_mb = v >> 20;
   }
   Handle reslimit = INVALID_HANDLE;
+#if defined(__SWITCH2__)
+  return;  // kaiHEN refuses svcGetResourceLimit*Value (0x30/0x31): the process would be killed
+#endif
   if (R_FAILED(svcGetInfo(&v, InfoType_ResourceLimit, CUR_PROCESS_HANDLE, 0))) {
     return;
   }
@@ -621,7 +624,11 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
       if (R_FAILED(svcGetInfo(&cores_mask, InfoType_CoreMask, CUR_PROCESS_HANDLE, 0))) {
         cores_mask = 0;
       }
+#if REX_PLATFORM_SWITCH2
+      if (false) {  // Switch 2: no clkrst session (a Switch 1 service; an unanswered SM lookup hangs kaiHEN)
+#else
       if (R_SUCCEEDED(clkrstInitialize())) {
+#endif
         static const PcvModuleId modules[3] = {PcvModuleId_CpuBus, PcvModuleId_GPU, PcvModuleId_EMC};
         has_clkrst = true;
         for (unsigned i = 0; i < 3; ++i) {
@@ -650,7 +657,11 @@ void Report(u64 elapsed_ticks, u64 tick_freq, u64 counters_last[kCounterCount],
     static TsSession ts_soc{}, ts_board{};
     if (!ts_started) {
       ts_started = true;
+#if REX_PLATFORM_SWITCH2
+      if (false) {  // Switch 2: no ts (Switch 1 temperature service; an SM lookup of a missing service hangs kaiHEN)
+#else
       if (R_SUCCEEDED(tsInitialize())) {
+#endif
         has_ts = R_SUCCEEDED(tsOpenSession(&ts_soc, TsDeviceCode_LocationExternal)) &&
                  R_SUCCEEDED(tsOpenSession(&ts_board, TsDeviceCode_LocationInternal));
       }

@@ -29,6 +29,13 @@ endif()
 # instead; the NVIDIA CUBIN parser that uses libelf never runs on Switch.
 # Listed twice for archive rescanning, as the Mesa config does without
 # LINK_GROUP support.
+# Switch 2 (kaiHEN): libounce stands in for libnx (its libnx.a, headers and switch.ld live in libounce/).
+if(REXGLUE_PLATFORM_SWITCH2)
+    set(_REX_NX_ROOT "${DEVKITPRO}/libounce")
+else()
+    set(_REX_NX_ROOT "${DEVKITPRO}/libnx")
+endif()
+set(_REX_NX_LIBDIR "${_REX_NX_ROOT}/lib")
 if(NOT REXGLUE_SWITCH_NVK AND NOT TARGET rex::nvk)
     # The stubs go into rexglue_switch_startup below (an OBJECT library linked directly: its objects reach the
     # executable); here the other libraries NVK's line had.
@@ -36,7 +43,7 @@ if(NOT REXGLUE_SWITCH_NVK AND NOT TARGET rex::nvk)
     add_library(rex::nvk ALIAS rexglue_switch_nvk)
     target_link_directories(rexglue_switch_nvk INTERFACE
         "${DEVKITPRO}/portlibs/switch/lib"
-        "${DEVKITPRO}/libnx/lib")
+        "${_REX_NX_LIBDIR}")
     # renut-ultimate (2026-11-20, port 194; TFU-nx's of 2026-11-12, via S4ep1-nx): libzstd only when the switch-zstd
     # portlib is installed. Without NVK nothing here needs it (Renut decompresses with its own copy, renut_zstd), and
     # -lzstd with no library stops the link.
@@ -52,7 +59,7 @@ if(NOT TARGET rex::nvk)
     target_link_directories(rexglue_switch_nvk INTERFACE
         "${REXGLUE_SWITCH_NVK_SDK}/lib"
         "${DEVKITPRO}/portlibs/switch/lib"
-        "${DEVKITPRO}/libnx/lib")
+        "${_REX_NX_LIBDIR}")
     # The driver by full path: with -lvulkan the devkitPro toolchain's own -L order put
     # ${DEVKITPRO}/portlibs/switch/lib (which may hold another, older libvulkan.a) ahead of
     # REXGLUE_SWITCH_NVK_SDK, and that one was linked instead of the configured SDK's.
@@ -167,7 +174,7 @@ function(rexglue_switch_add_nro target_name)
         endif()
     endif()
     if(NOT ARG_ICON)
-        set(ARG_ICON "${DEVKITPRO}/libnx/default_icon.jpg")
+        set(ARG_ICON "${_REX_NX_ROOT}/default_icon.jpg")
     endif()
 
     find_program(REXGLUE_NACPTOOL nacptool HINTS "${DEVKITPRO}/tools/bin" NO_DEFAULT_PATH REQUIRED)
@@ -176,6 +183,14 @@ function(rexglue_switch_add_nro target_name)
     # Changing the icon must re-run packaging even when executable sources are unchanged.
     set_property(TARGET ${target_name} APPEND PROPERTY LINK_DEPENDS "${ARG_ICON}")
     set(_dir "$<TARGET_FILE_DIR:${target_name}>")
+    if(REXGLUE_PLATFORM_SWITCH2)
+        # Switch 2 port: nand-guard and the cntvct_el0 check on the ELF before anything is packaged
+        # (switch2/check-elf.sh). A failure stops here: no NRO is written.
+        add_custom_command(TARGET ${target_name} POST_BUILD
+            COMMAND "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/../../switch2/check-elf.sh" "$<TARGET_FILE:${target_name}>"
+            COMMENT "Checking ${target_name} (nand-guard, cntvct_el0)"
+            VERBATIM)
+    endif()
     add_custom_command(TARGET ${target_name} POST_BUILD
         COMMAND "${REXGLUE_NACPTOOL}" --create "${ARG_NAME}" "${ARG_AUTHOR}" "${ARG_VERSION}"
             "${_dir}/${target_name}.nacp"

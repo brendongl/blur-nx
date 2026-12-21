@@ -1216,10 +1216,18 @@ if(REXGLUE_PLATFORM_SWITCH)
     # 2026-11-26: version 1.0.2, GitHub issue #9 (the crash while saving after a race; saves set aside while rewritten).
     # The NRO keeps its path (sdmc:/switch/blur-nx/blur-nx.nro): Sphaira's forwarder id comes from it (05A5D8E1BAA3E000),
     # and the four-core NPDM is written for that id (RexSwitchEnsureForwarderNpdm).
+    if(REXGLUE_PLATFORM_SWITCH2)
+        # blur-nx Switch 2 (kaiHEN, drako3d): its own name and version in hbmenu.
+        set(_blur_nro_name "${RENUT_GAME_NAME} (Switch 2)")
+        set(_blur_nro_version "1.0.2-sw2.1")
+    else()
+        set(_blur_nro_name "${RENUT_GAME_NAME}")
+        set(_blur_nro_version "1.0.2")
+    endif()
     rexglue_switch_add_nro(renut
-        NAME "${RENUT_GAME_NAME}"  # port 193: set once, above
+        NAME "${_blur_nro_name}"  # port 193: set once, above
         AUTHOR "ChanseyIsTheBest"
-        VERSION "1.0.2"
+        VERSION "${_blur_nro_version}"
         ${RENUT_ICON_ARG})
 endif()
 

@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <rex/platform.h>
+
 #include <memory>
 #include <mutex>
 #include <queue>
@@ -80,6 +82,10 @@ class SwitchAudioSystem final : public AudioSystem {
   void FillAndAppend(size_t buffer_index);
   void RetryUnappended();  // blur-nx (2026-11-23): buffers audout refused, appended again
   void PumpTick();
+#if REX_PLATFORM_SWITCH2
+  bool StartAudren(Output& output);
+  void AudrenThreadMain();
+#endif
 
   std::unique_ptr<Output> output_;
   // Guards drivers_. Held while mixing, so DestroyDriver never races a mix.

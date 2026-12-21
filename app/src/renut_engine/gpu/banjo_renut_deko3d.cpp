@@ -474,8 +474,14 @@ void LoadCache() {
   // banjo-nx (2026-10-18): the code uam makes with other flags (banjo_deko3d_uam_prmt, banjo_deko3d_uam_gvn off) has a
   // cache of its own.
   const unsigned flags = Deko3DUamFlags();
+#if defined(PLUME_DEKO3D_DRAKO)
+  // blur-nx Switch 2: the Switch 2 GPU's DKSH (uam2rt) in a cache of its own, so the Switch 1 NRO's
+  // deko3d_shaders.bin (Maxwell code from the installer) beside it is neither read nor overwritten.
+  c.path = NextToExecutable("deko3d_shaders_sw2_f" + std::to_string(flags) + ".bin").string();
+#else
   c.path = NextToExecutable(flags == 1471u ? std::string("deko3d_shaders.bin")
                                           : "deko3d_shaders_f" + std::to_string(flags) + ".bin").string();
+#endif
   c.file = std::fopen(c.path.c_str(), "r+b");
   bool fresh = c.file == nullptr;
   if (c.file) {

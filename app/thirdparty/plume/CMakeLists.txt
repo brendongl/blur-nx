@@ -112,6 +112,12 @@ if(PLUME_D3D12_AGILITY_SDK_ENABLED)
 endif()
 
 if(PLUME_PLATFORM_SWITCH)
+    # blur-nx Switch 2 (kaiHEN): libounce's headers in place of libnx's.
+    if(REXGLUE_PLATFORM_SWITCH2)
+        set(PLUME_SWITCH_NX_INCLUDE "${PLUME_SWITCH_DEVKITPRO}/libounce/include")
+    else()
+        set(PLUME_SWITCH_NX_INCLUDE "${PLUME_SWITCH_DEVKITPRO}/libnx/include")
+    endif()
     # renut-ultimate (2026-11-20, port 194; TFU-nx's): the driver must exist only when it is linked (PLUME_SWITCH_NVK_LINK,
     # set by the parent before this file: banjo_renut_gpu.cmake); the deko3d-only build has none.
     if((NOT DEFINED PLUME_SWITCH_NVK_LINK OR PLUME_SWITCH_NVK_LINK) AND NOT EXISTS "${PLUME_SWITCH_NVK_LIBRARY}")
@@ -124,7 +130,7 @@ if(PLUME_PLATFORM_SWITCH)
     )
     target_include_directories(plume PUBLIC
         "${PLUME_SWITCH_NVK_ROOT}/include"
-        "${PLUME_SWITCH_DEVKITPRO}/libnx/include"
+        "${PLUME_SWITCH_NX_INCLUDE}"
         "${PLUME_SWITCH_DEVKITPRO}/portlibs/switch/include"
     )
     # banjo-nx: no LSFG-VK; plume_lsfg_stub.cpp declines frame generation (the bridge header is next to plume's sources).
@@ -186,7 +192,45 @@ if(PLUME_PLATFORM_SWITCH)
     # uamlib for the Switch when NX_ROOT is set).
     option(PLUME_DEKO3D "deko3d back end (Switch)" ON)
     set(PLUME_SWITCH_UAM_DIR "" CACHE PATH "uam source (banjo-nx: app/thirdparty/uam)")
-    if(PLUME_DEKO3D)
+    option(PLUME_DEKO3D_DRAKO "Switch 2: drako3d for deko3d and uam2rt for uam (switch2/drako)" OFF)
+    if(PLUME_DEKO3D AND PLUME_DEKO3D_DRAKO)
+        # blur-nx Switch 2 (from RAM-1EL/murasama, mgr-nx-deko's Switch 2 port): drako3d keeps deko3d's API
+        # (deko3d.h -> drako3d.h, switch2/drako). uam's interface (uam_api.h) is served by uam2rt: GLSL -> glslang
+        # (the console glslang of switch2/shaderkit) -> SPIR-V -> DKSH for the Switch 2 GPU (SM 8.6).
+        set(PLUME_DRAKO_DIR "" CACHE PATH "switch2/drako (deko3d.h, uam_api.h, uam2rt_api.cpp)")
+        set(PLUME_DRAKO_GLSLANG_PREFIX "" CACHE PATH "glslang for the console (switch2/shaderkit/build.sh switch2)")
+        set(PLUME_DRAKO3D_INCLUDE "" CACHE PATH "drako3d's include folder (drako3d.h)")
+        foreach(_drako_lib glslang glslang-default-resource-limits SPIRV-Tools-opt SPIRV-Tools)
+            if(NOT EXISTS "${PLUME_DRAKO_GLSLANG_PREFIX}/lib/lib${_drako_lib}.a")
+                message(FATAL_ERROR "PLUME_DEKO3D_DRAKO: no ${PLUME_DRAKO_GLSLANG_PREFIX}/lib/lib${_drako_lib}.a (switch2/shaderkit/build.sh switch2)")
+            endif()
+        endforeach()
+        find_library(PLUME_DRAKO3D_LIB drako3d HINTS "${PLUME_SWITCH_DEVKITPRO}/libounce/lib" NO_DEFAULT_PATH REQUIRED)
+        find_library(PLUME_UAM2RT_LIB uam2rt HINTS "${PLUME_SWITCH_DEVKITPRO}/portlibs/switch2/lib"
+                     "${PLUME_SWITCH_DEVKITPRO}/libounce/lib" NO_DEFAULT_PATH REQUIRED)
+        get_filename_component(_uam2rt_dir "${PLUME_UAM2RT_LIB}" DIRECTORY)
+        add_library(plume_uam2rt STATIC "${PLUME_DRAKO_DIR}/uam2rt_api.cpp" "${PLUME_DRAKO_DIR}/../shaderkit/glslang_os.cpp")
+        target_include_directories(plume_uam2rt PRIVATE "${PLUME_DRAKO_DIR}" "${PLUME_DRAKO_GLSLANG_PREFIX}/include"
+                                   "${_uam2rt_dir}/../include")
+        target_compile_options(plume_uam2rt PRIVATE -USWITCH)
+        set_target_properties(plume_uam2rt PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
+        target_sources(plume PRIVATE
+            "${CMAKE_CURRENT_SOURCE_DIR}/plume_deko3d.cpp"
+            "${CMAKE_CURRENT_SOURCE_DIR}/plume_deko3d_commands.cpp")
+        target_compile_definitions(plume PUBLIC PLUME_DEKO3D=1 PLUME_DEKO3D_DRAKO=1)
+        target_include_directories(plume BEFORE PUBLIC "${PLUME_DRAKO_DIR}")
+        if(PLUME_DRAKO3D_INCLUDE)
+            target_include_directories(plume BEFORE PUBLIC "${PLUME_DRAKO3D_INCLUDE}")
+        endif()
+        target_include_directories(plume PRIVATE "${PLUME_SWITCH_UAM_DIR}")
+        target_link_libraries(plume PUBLIC plume_uam2rt "${PLUME_UAM2RT_LIB}"
+            "${PLUME_DRAKO_GLSLANG_PREFIX}/lib/libglslang.a"
+            "${PLUME_DRAKO_GLSLANG_PREFIX}/lib/libglslang-default-resource-limits.a"
+            "${PLUME_DRAKO_GLSLANG_PREFIX}/lib/libSPIRV-Tools-opt.a"
+            "${PLUME_DRAKO_GLSLANG_PREFIX}/lib/libSPIRV-Tools.a"
+            "${PLUME_DRAKO3D_LIB}" nx)
+        message(STATUS "plume: deko3d back end on drako3d (${PLUME_DRAKO3D_LIB}), uam2rt (${PLUME_UAM2RT_LIB})")
+    elseif(PLUME_DEKO3D)
         if(NOT EXISTS "${PLUME_SWITCH_UAM_DIR}/CMakeLists.txt")
             message(FATAL_ERROR "PLUME_DEKO3D needs PLUME_SWITCH_UAM_DIR (uam's source): ${PLUME_SWITCH_UAM_DIR}")
         endif()

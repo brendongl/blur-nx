@@ -127,6 +127,12 @@ namespace rex::ui {
 bool DebugOverlayOpen();
 }  // namespace rex::ui
 
+// blur-nx Switch 2 test aid: four network controllers for pads No1-No4 (net_pads_switch.cpp, input_net_pads_port).
+namespace rex::input::switch_net_pads {
+void Start();
+bool Get(int player, uint64_t* held, HidAnalogStickState* left, HidAnalogStickState* right);
+}  // namespace rex::input::switch_net_pads
+
 namespace rex::input::nx {
 
 namespace {
@@ -675,6 +681,7 @@ X_STATUS SwitchInputDriver::Setup() {
     SetGameMenuCombo("A+B+X+Y+L+R");
   }
   hidPermitVibration(true);
+  rex::input::switch_net_pads::Start();
   initialized_ = true;
   return X_STATUS_SUCCESS;
 }
@@ -784,9 +791,12 @@ static void RouteRecording(uint64_t& held, HidAnalogStickState& left, HidAnalogS
 
 void SwitchInputDriver::Poll(size_t index) {
   Slot& slot = *slots_[index];
-  padUpdate(&slot.pad);
+  uint64_t net_held = 0;
+  HidAnalogStickState net_left{}, net_right{};
+  const bool net = index >= 1 && rex::input::switch_net_pads::Get(int(index) - 1, &net_held, &net_left, &net_right);
+  if (!net) padUpdate(&slot.pad);
 
-  const bool connected = padIsConnected(&slot.pad);
+  const bool connected = net || padIsConnected(&slot.pad);
   // sasrt-nx (2026-11-03, input_switch_disconnect_grace_ms; port 52): a pad reported absent stays connected, with its
   // last state, until it has been absent for the grace time; a pad back within it was never gone to the game. The base
   // keeps the handheld on a slot of its own (slot 0), so a pad connecting meanwhile ends the grace: the player moved to
@@ -832,9 +842,9 @@ void SwitchInputDriver::Poll(size_t index) {
     return;
   }
 
-  uint64_t held = padGetButtons(&slot.pad);
-  HidAnalogStickState left = padGetStickPos(&slot.pad, 0);
-  HidAnalogStickState right = padGetStickPos(&slot.pad, 1);
+  uint64_t held = net ? net_held : padGetButtons(&slot.pad);
+  HidAnalogStickState left = net ? net_left : padGetStickPos(&slot.pad, 0);
+  HidAnalogStickState right = net ? net_right : padGetStickPos(&slot.pad, 1);
   // A single Joy-Con held sideways (input_joycon_sideways): its presses as a two-handed controller's, and its one
   // stick as the left stick (the right Joy-Con reports its stick as stick 1), turned a quarter for the grip
   // (input_joycon_sideways_stick; the stick values are -32767..32767, so the negation stays in range).
@@ -845,7 +855,7 @@ void SwitchInputDriver::Poll(size_t index) {
     if (was != want && told.compare_exchange_strong(was, want) && was != -1)
       hidSetNpadJoyHoldType(want ? HidNpadJoyHoldType_Horizontal : HidNpadJoyHoldType_Vertical);
   }
-  if (index != 0 && REXCVAR_GET(input_joycon_sideways)) {
+  if (index != 0 && !net && REXCVAR_GET(input_joycon_sideways)) {
     const uint32_t style = padGetStyleSet(&slot.pad);
     const uint32_t whole = HidNpadStyleTag_NpadJoyDual | HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadHandheld;
     const bool turn = REXCVAR_GET(input_joycon_sideways_stick);  // blur-nx (2026-11-18): live (the game menu)
