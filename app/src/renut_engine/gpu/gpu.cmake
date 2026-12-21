@@ -74,6 +74,11 @@ else()
     set(RENUT_DXC env "LD_LIBRARY_PATH=${RENUT_XENOS_RECOMP_DIR}/thirdparty/dxc-bin/lib/x64" "${RENUT_DXC_BIN_DIR}/dxc-linux")
     # one program for tools that take --dxc <file> (deko3d_host_shader.py; blur-nx Switch 2, from murasama)
     set(RENUT_DXC_ONE "${CMAKE_SOURCE_DIR}/../switch2/tools/dxc-linux.sh")
+    # Switch 1 (2026-12-21): the deko3d host shaders with the DXC the release was built with (1.8.2407): DXC 1.10's
+    # SPIR-V for rectangle_list_gs makes uam's register allocation fail (-4) on the Switch 1 back end.
+    if(DEFINED RENUT_DXC_ONE_OVERRIDE)
+        set(RENUT_DXC_ONE "${RENUT_DXC_ONE_OVERRIDE}")
+    endif()
 endif()
 
 # renut_host_shader(<target> <stem> <profile>) compiles gpu/shaders/host/<stem>.hlsl

@@ -91,6 +91,10 @@ if(NOT TARGET rexglue_switch_startup)
         "${CMAKE_CURRENT_LIST_DIR}/../src/ui/switch_saltynx.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/../src/ui/switch_sysclk.cpp"
         "${CMAKE_CURRENT_LIST_DIR}/../src/ui/switch_apm.cpp")
+    # blur-nx Switch 1 (2026-12-21): guarded docked CPU/GPU clock request (Switch 1 only).
+    if(NOT REXGLUE_PLATFORM_SWITCH2)
+        target_sources(rexglue_switch_startup PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ui/switch_docked_boost.cpp")
+    endif()
     if(NOT REXGLUE_SWITCH_NVK)
         target_sources(rexglue_switch_startup PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../src/ui/switch_vulkan_stubs.c")
     endif()

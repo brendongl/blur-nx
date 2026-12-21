@@ -585,6 +585,20 @@ bool NoLateSnapOn() {
   return on && banjo::renut_gpu::g_ab_off_plain != 205;  // A/B 205 (banjo-nx's 322, port 188): the off half as before
 }
 uint64_t LateSnapsAvoided() { return g_late_snaps_avoided.load(std::memory_order_relaxed); }
+// blur-nx Switch 1 (2026-12-21): the same at a cap of two refreshes or more (frame_cap 30). In 4P races Blur's game
+// thread ends most frames 0-4 ms past the 33.3 ms slot (released at once, off the grid); a following frame that ended a
+// little early was then held to the grid's next refresh: 49-50 ms frames with 15-17 ms in the limiter (Amboy 4P,
+// 2026-12-21, the slowest frames of every 10 s window). It goes at its own time instead; the display still shows each
+// image at the refresh after its present.
+REXCVAR_DEFINE_BOOL(blur_display_no_late_snap_multi, true, "Blur/Performance",
+                    "banjo_display_sync_no_late_snap at a frame cap of two refreshes or more too (frame_cap 30): a "
+                    "frame is never held past its own time (the previous release plus the frame) to meet the refresh "
+                    "grid")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+static bool NoLateSnapMultiOn() {
+  static const bool on = REXCVAR_GET(blur_display_no_late_snap_multi);
+  return on;
+}
 
 uint64_t NextRelease(uint64_t now, uint64_t previous, uint64_t frame_ns, bool *anchored) {
   *anchored = false;
@@ -615,7 +629,7 @@ uint64_t NextRelease(uint64_t now, uint64_t previous, uint64_t frame_ns, bool *a
   // above the cap the releases are the grid's (the previous one on it, the frame a whole number of refreshes), the same.
   // A frame of one refresh only (a 60 cap at 60 Hz: each image is shown at the refresh after it, on the grid or not); a
   // cap of two refreshes or more keeps its cadence by the grid, as before.
-  if (previous && refreshes == 1 && release > previous + frame && NoLateSnapOn()) {
+  if (previous && (refreshes == 1 || NoLateSnapMultiOn()) && release > previous + frame && NoLateSnapOn()) {
     g_late_snaps_avoided.fetch_add(1, std::memory_order_relaxed);
     return std::max(now, previous + frame);  // not anchored: off the grid, as a late frame's release
   }

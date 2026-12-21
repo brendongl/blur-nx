@@ -75,6 +75,17 @@ REXCVAR_DEFINE_BOOL(vivapinata_present_lut_check, false, "Banjo/Diagnostics",
                     "byte; the log says how many pixels differ")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 
+// pgr4-nx (2026-12-07, port 643, A/B 488; blur-nx Switch 1, 2026-12-21): with the frame's and the kicks' submits made by
+// the command stage, the swap chain's acquire (dkQueueAcquireImage, a queue operation) made the render thread wait at
+// every present for the stage's staged kick submits (a deko3d queue is one thread's at a time). The image is taken on
+// the CPU instead (dkSwapchainAcquireImage) and the queue's wait for it is put in by the thread that submits the frame,
+// right before its lists (plume::Deko3DAcquireImageOnCpu): the same queue order.
+REXCVAR_DEFINE_BOOL(renut_present_cpu_acquire, true, "Renut",
+                    "Renut's renderer (deko3d, the command stage's submit on): the present takes the swap chain's image "
+                    "on the CPU and the stage's submit puts the queue's wait for it before the frame's lists, instead of "
+                    "the render thread waiting for the stage's kick submits before a queue acquire. A/B 488")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+
 namespace renut::gpu {
 
 namespace {
@@ -625,11 +636,26 @@ void PresentLocked(VideoState &s, const PresentImage *image) {
 
   plume::RenderCommandSemaphore *acquire = s.acquire_semaphores[s.frame].get();
   uint32_t image_index = 0;
-  // banjo-nx (2026-11-21, item 5): the stage's last present made first (the queue is one thread's at a time).
+  // banjo-nx (2026-11-21, item 5): the stage's last present made first (the queue is one thread's at a time; and with
+  // renut_present_cpu_acquire, the window gives an image only once that one is queued).
   banjo::renut_gpu::record::WaitStageCall(g_last_present_call);
   g_last_present_call = 0;
+#if defined(PLUME_DEKO3D)
+  static const bool cpu_acquire_key = REXCVAR_GET(renut_present_cpu_acquire);
+  const bool cpu_acquire = cpu_acquire_key && IsDeko3D() && banjo::renut_gpu::g_ab_off_plain != 488;
+#else
+  const bool cpu_acquire = false;
+#endif
+  // pgr4-nx (2026-12-05, port 573's fix): the stage's kick submits made before a queue acquire; none before one on the
+  // CPU (the render thread leaves the queue alone).
+  if (!cpu_acquire)
+    detail::WaitStagedKicksLocked();
   auto acquire_image = [&] {
     render_thread::WaitScope wait;
+#if defined(PLUME_DEKO3D)
+    if (cpu_acquire)
+      return plume::Deko3DAcquireImageOnCpu(s.swap_chain.get(), acquire, &image_index);
+#endif
     return s.swap_chain->acquireTexture(acquire, &image_index);
   };
   if (!acquire_image()) {

@@ -56,6 +56,12 @@ REXCVAR_DEFINE_BOOL(blur_renut_done_lockfree, true, "Banjo/Renut",
                     "the done waiters as atomics, taking g_mutex only to wake one (with banjo_renut_done_notify_waiters). "
                     "false: g_mutex at every batch end, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+// pgr4-nx (2026-12-05; port 572, A/B 250): see RunRing.
+REXCVAR_DEFINE_BOOL(renut_render_hold_state_lock, true, "Renut",
+                    "Renut's render thread keeps State().mutex from one queued item to the next when the next is "
+                    "already published and locked too (at most 8 in a row). Never while it waits for an item. false: "
+                    "each item takes it alone, as before")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
 REXCVAR_DEFINE_BOOL(banjo_renut_prefetch_next, true, "Banjo/Enhancements",
                     "Renut's render thread asks for the next draw's capture (written on the game thread's core) to be "
                     "brought into its cache while it does the draw before it")
@@ -231,6 +237,14 @@ std::atomic<bool> g_accepting{false};            // started and not stopping: pu
 inline bool RingReady(uint64_t pos) {
   return g_ring[pos & (kRingSlots - 1)].seq.load(std::memory_order_acquire) == pos + 1;
 }
+// pgr4-nx (2026-12-05; port 572, A/B 249): the next slot's readiness for PrefetchItem only, read relaxed (the acquire
+// held every later load until that slot's line came over from the game thread's core). A stale answer only prefetches
+// the wrong lines; the test before an item runs (RingReady) stays an acquire.
+inline bool RingReadyHint(uint64_t pos) {
+  if (banjo::renut_gpu::g_ab_off_plain == 249) [[unlikely]]
+    return RingReady(pos);
+  return g_ring[pos & (kRingSlots - 1)].seq.load(std::memory_order_relaxed) == pos + 1;
+}
 // The same as the sleeping side's last look: sequentially consistent, so that it is ordered after its store of
 // g_waiting (an ldar after an stlr on AArch64, which needs no barrier between them; a push publishes the same way).
 inline bool RingReadySc(uint64_t pos) {
@@ -352,13 +366,29 @@ void RunRing() {
       g_item_start = start;
     size_t n = 0;
     Clock::time_point item_start = start;
+    // pgr4-nx (2026-12-05; port 572, renut_render_hold_state_lock, A/B 250): State().mutex kept from one locked item to
+    // the next when the next is already published and locked too, at most kHoldItems in a row (each item took and let go
+    // of it). Never held while waiting for an item: the next one is published, or the lock goes.
+    static const bool hold_on = REXCVAR_GET(renut_render_hold_state_lock);
+    constexpr uint32_t kHoldItems = 8;
+    std::unique_lock<std::mutex> held;
+    uint32_t held_items = 0;
     do {
       RingSlot &slot = g_ring[pos & (kRingSlots - 1)];
-      if (prefetch && RingReady(pos + 1))
+      if (prefetch && RingReadyHint(pos + 1))
         PrefetchItem(g_ring[(pos + 1) & (kRingSlots - 1)].item);
+      // pgr4-nx (A/B 249): the slot after the next asked for now, so that the next item's test finds it here.
+      if (prefetch && banjo::renut_gpu::g_ab_off_plain != 249)
+        __builtin_prefetch(&g_ring[(pos + 2) & (kRingSlots - 1)]);
       if (!batch_clock)
         g_item_start = item_start;
-      Execute(slot.item);
+      if (held.owns_lock()) {  // A/B 250: the lock kept from the item before (this one is a locked item)
+        ::renut::gpu::census::Scope census_scope(::renut::gpu::census::kRunItem);
+        slot.item.work();
+        ++held_items;
+      } else {
+        Execute(slot.item);
+      }
       slot.item.work = nullptr;  // the closure's captures go now, as the batch's cleared vector freed them
       slot.seq.store(pos + kRingSlots, std::memory_order_release);
       ++pos;
@@ -369,7 +399,23 @@ void RunRing() {
         g_busy += end - item_start;
         item_start = end;
       }
+      // A/B 250: keep the lock (or take it now) only for a published locked item next, within the run and the limit.
+      if (hold_on && banjo::renut_gpu::g_ab_off_plain != 250 && n < kRingRun && held_items < kHoldItems &&
+          RingReady(pos)) {
+        if (g_ring[pos & (kRingSlots - 1)].item.locked) {
+          if (!held.owns_lock()) {
+            held = std::unique_lock<std::mutex>(State().mutex);
+            held_items = 0;
+          }
+          continue;  // (the while's test: RingReady(pos), true)
+        }
+      }
+      if (held.owns_lock())
+        held.unlock();
+      held_items = 0;
     } while (n < kRingRun && RingReady(pos));
+    if (held.owns_lock())
+      held.unlock();
     if (batch_clock)
       g_busy += Clock::now() - start;
     bool wake;

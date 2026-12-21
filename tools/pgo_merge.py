@@ -32,7 +32,7 @@ import subprocess
 import sys
 import time
 
-TOOL = 'C:/devkitPro/devkitA64/bin/aarch64-none-elf-gcov-tool.exe'
+TOOL = os.environ.get('GCOV_TOOL') or 'C:/devkitPro/devkitA64/bin/aarch64-none-elf-gcov-tool.exe'  # GCOV_TOOL from the environment (Linux)
 
 
 def main():

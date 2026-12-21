@@ -448,6 +448,10 @@ namespace plume {
     };
 
     struct Deko3DCommandSemaphore : RenderCommandSemaphore {
+        // pgr4-nx (2026-12-07, Deko3DAcquireImageOnCpu; port 643, blur-nx Switch 1): a swap chain image taken on the
+        // CPU; the queue waits for its fence at the next submission that waits on this semaphore (executeCommandLists).
+        DkFence fence{};
+        bool pending = false;
     };
 
     struct Deko3DFramebuffer : RenderFramebuffer {
@@ -1232,6 +1236,10 @@ namespace plume {
         bool done = false;   // already waited for (nothing pending)
     };
     Deko3DFenceCopy Deko3DCopyFence(const RenderCommandFence *fence);
+    // pgr4-nx (2026-12-07, renut_present_cpu_acquire; port 643, blur-nx Switch 1): the swap chain's next image taken
+    // without the queue (dkSwapchainAcquireImage, the CPU half of dkQueueAcquireImage); the queue waits for the image's
+    // fence at the next submission that waits on 'semaphore'. False when no image was given.
+    bool Deko3DAcquireImageOnCpu(RenderSwapChain *swapChain, RenderCommandSemaphore *semaphore, uint32_t *textureIndex);
     bool Deko3DFenceCopyDone(Deko3DFenceCopy &copy);
     // banjo-nx (2026-10-20, input latency): waits until the copy's signal arrives (or the queue fails); true when it did.
     bool Deko3DFenceCopyWait(Deko3DFenceCopy &copy, RenderDevice *device);

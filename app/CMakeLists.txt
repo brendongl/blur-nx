@@ -1259,3 +1259,10 @@ if(REXGLUE_PLATFORM_SWITCH AND BANJO_SWITCH_RENDERER_LINES)
     set_source_files_properties(src/me/me_native_system.cpp src/me/masseffect/masseffect_native_draws.cpp
         src/me/masseffect/masseffect_native_targets.cpp PROPERTIES COMPILE_OPTIONS "-g1")
 endif()
+
+# Switch 1 (2026-12-21): GCC 16 rejects the per-site cache's section-placed static inside RexGuestCas's template
+# instances ("section type conflict"); this one file takes the plain lookup (REX_SITE_CACHE_OFF: exact, the table's).
+if(REXGLUE_PLATFORM_SWITCH AND NOT REXGLUE_PLATFORM_SWITCH2)
+    set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/cpu/banjo_hot_guest.cpp" TARGET_DIRECTORY renut
+        PROPERTIES COMPILE_DEFINITIONS REX_SITE_CACHE_OFF SKIP_PRECOMPILE_HEADERS ON)
+endif()

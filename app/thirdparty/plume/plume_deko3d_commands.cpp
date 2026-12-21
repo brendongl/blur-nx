@@ -2502,7 +2502,16 @@ namespace plume {
         return swapchain;
     }
 
-    void Deko3DCommandQueue::executeCommandLists(const RenderCommandList **commandLists, uint32_t count, RenderCommandSemaphore **, uint32_t, RenderCommandSemaphore **, uint32_t, RenderCommandFence *signalFence) {
+    void Deko3DCommandQueue::executeCommandLists(const RenderCommandList **commandLists, uint32_t count, RenderCommandSemaphore **waitSemaphores, uint32_t waitSemaphoreCount, RenderCommandSemaphore **, uint32_t, RenderCommandFence *signalFence) {
+        // pgr4-nx (2026-12-07, Deko3DAcquireImageOnCpu; port 643): a swap chain image taken on the CPU, waited for here,
+        // before the lists that draw into it (where dkQueueAcquireImage's wait stood).
+        for (uint32_t i = 0; waitSemaphores && i < waitSemaphoreCount; i++) {
+            Deko3DCommandSemaphore *sem = static_cast<Deko3DCommandSemaphore *>(waitSemaphores[i]);
+            if (sem && sem->pending) {
+                dkQueueWaitFence(device->queue, &sem->fence);
+                sem->pending = false;
+            }
+        }
         // One queue: its order already serialises what semaphores order in Vulkan (acquires and presents are queue
         // operations in deko3d).
         checkQueue(device, "before a submission");  // port 167
@@ -2715,6 +2724,24 @@ namespace plume {
         if (!swapchain)
             return false;
         dkQueuePresentImage(device->queue, swapchain, int(textureIndex));
+        return true;
+    }
+
+    // pgr4-nx (2026-12-07, port 643): plume_deko3d.h. dkSwapchainAcquireImage touches only the swap chain's window
+    // (under its own mutex), not the queue.
+    bool Deko3DAcquireImageOnCpu(RenderSwapChain *swapChain, RenderCommandSemaphore *semaphore, uint32_t *textureIndex) {
+        Deko3DSwapChain *sc = static_cast<Deko3DSwapChain *>(swapChain);
+        Deko3DCommandSemaphore *sem = static_cast<Deko3DCommandSemaphore *>(semaphore);
+        if (!sc || !sc->swapchain || !sem || !textureIndex)
+            return false;
+        int slot = -1;
+        DkFence fence{};
+        dkSwapchainAcquireImage(sc->swapchain, &slot, &fence);
+        if (slot < 0)
+            return false;
+        sem->fence = fence;
+        sem->pending = true;
+        *textureIndex = uint32_t(slot);
         return true;
     }
 

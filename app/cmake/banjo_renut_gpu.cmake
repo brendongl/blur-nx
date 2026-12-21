@@ -82,7 +82,7 @@ if(REXGLUE_PLATFORM_SWITCH)
         "The deko3d GLSL package's source (tools/deko3d_shader_package.py)" FORCE)
     set(BANJO_RENUT_SHADER_CACHE_CPP "${_banjo_renut_shaders}/shader_cache_switch.cpp" CACHE FILEPATH
         "Renut's shader cache for the Switch build (from a PC build: tools/renut_switch_shader_cache.py)" FORCE)
-    if(REXGLUE_PLATFORM_SWITCH2 AND BANJO_RENUT_RELEASE_SHADERS AND NOT EXISTS "${BANJO_RENUT_SHADER_CACHE_CPP}")
+    if(BANJO_RENUT_RELEASE_SHADERS AND NOT EXISTS "${BANJO_RENUT_SHADER_CACHE_CPP}")  # Switch 1 too (2026-12-21)
         # blur-nx Switch 2: no PC build here; the built-in table is empty and every shader's numbers come from the
         # installer's version 2 package beside the NRO.
         set(BANJO_RENUT_SHADER_CACHE_CPP "${CMAKE_SOURCE_DIR}/../switch2/empty_shader_cache_switch.cpp" CACHE FILEPATH "" FORCE)

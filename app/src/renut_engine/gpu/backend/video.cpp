@@ -823,6 +823,37 @@ void StageSubmitCall(const void *a) {
                                   args.signal ? signals : nullptr, args.signal ? 1 : 0, args.fence);
 }
 
+// pgr4-nx (2026-12-05, port 573; blur-nx Switch 1, 2026-12-21: with banjo_deko3d_progressive_submit's pieces too, not
+// only eager kicks): a kick's list ended and submitted by the command stage after its last command, as the frame's last
+// list is (StageSubmitCall), instead of the render thread draining the stage at each kick to end it itself (Blur 4P
+// Barcelona: ~1,680 drains and ~700 ms of render-thread waits a 10 s). The worker ends the list once it has played all
+// of it, after the ring cleaner has its ranges, and submits it. A submit the render thread makes itself drains the
+// stage first (SubmitAndWaitLocked), the present's queue acquire waits for the last staged kick (WaitStagedKicksLocked;
+// none with renut_present_cpu_acquire), and WaitSlotLocked's wait for the frame's staged submit covers the kicks before.
+REXCVAR_DEFINE_BOOL(banjo_deko3d_stage_kick_submit, true, "Renut",
+                    "Renut's renderer (deko3d, with the command stage's submit on): a kick's command list is ended and "
+                    "submitted by the command stage after its last command, instead of the render thread waiting for the "
+                    "stage to drain at each kick. A/B 253")
+    .lifecycle(rex::cvar::Lifecycle::kInitOnly);
+uint64_t g_last_kick_call = 0;
+bool StageKickSubmitOn(VideoState &s) {
+  static const bool on = REXCVAR_GET(banjo_deko3d_stage_kick_submit);
+  return on && banjo::renut_gpu::g_ab_off_plain != 253 && StageSubmitOn(s);
+}
+struct StageKickArgs {
+  plume::RenderCommandQueue *queue;
+  plume::RenderCommandList *list;
+  uint64_t ticket;  // the ring cleaner's, for the ranges written up to the kick
+};
+void StageKickCall(const void *a) {
+  StageKickArgs args;
+  std::memcpy(&args, a, sizeof(args));
+  RingCleaner::Instance().Wait(args.ticket);
+  args.list->end();
+  const plume::RenderCommandList *lists[] = {args.list};
+  args.queue->executeCommandLists(lists, 1, nullptr, 0, nullptr, 0, nullptr);
+}
+
 // Every range written so far is clean (handed to the cleaner and waited for, the rest by Publish).
 void PublishAll(VideoState &s, uint32_t slot) {
   if (UseRingCleaner()) {
@@ -842,6 +873,13 @@ plume::RenderCommandList *SlotList(VideoState &s, uint32_t slot) {
 
 // banjo-nx (2026-11-21, item 5): video_internal.h.
 bool SubmitWasStaged(uint32_t slot) { return g_stage_submit[slot] != 0; }
+// pgr4-nx (2026-12-05, port 573's fix): video_internal.h.
+void WaitStagedKicksLocked() {
+  if (g_last_kick_call) {
+    banjo::renut_gpu::record::WaitStageCall(g_last_kick_call);
+    g_last_kick_call = 0;
+  }
+}
 
 namespace {
 
@@ -1399,6 +1437,25 @@ void Video::KickLocked() {
       return;
   }
   detail::EndListTiming(s, false);
+#if defined(PLUME_DEKO3D)
+  // pgr4-nx (2026-12-05, port 573, A/B 253): the kick's end and submit to the command stage (detail::StageKickCall).
+  if ((eager || progressive) && !s.pending_list && detail::StageKickSubmitOn(s)) {
+    plume::RenderCommandList *current = detail::SlotList(s, cur);
+    detail::StageKickArgs args{s.queue.get(), current, ticket};
+    detail::g_last_kick_call = banjo::renut_gpu::record::StageCall(&detail::StageKickCall, &args, sizeof(args));
+    banjo::renut_gpu::record::Hand();  // (its chunk goes out for 'current': the next commands are the next list's)
+    ++s.kick_lists_used[cur];
+    s.slot_list[cur] = next.get();
+    s.command_list = banjo::renut_gpu::record::Wrap(next.get());
+    s.command_list->begin();
+    s.list_draws = 0;
+    ++s.list_generation;
+    detail::BeginListTiming(s);
+    detail::FirstGpuWorkLocked(cur);
+    banjo::renut_gpu::CountKickSubmit(0);
+    return;
+  }
+#endif
   banjo::renut_gpu::record::Drain();
   plume::RenderCommandList *current = detail::SlotList(s, cur);
   current->end();
