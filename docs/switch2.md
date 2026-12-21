@@ -1,4 +1,4 @@
-# blur-nx 1.1.0 on Switch 2: the native build (kaiHEN)
+# blur-nx 1.2.0 on Switch 2: the native build (kaiHEN)
 
 This fork builds blur-nx as native **Nintendo Switch 2** homebrew with
 [ounce-devkit](https://github.com/ouncebrew/ounce-devkit) (libounce in place of libnx) and
@@ -8,8 +8,8 @@ screen (Barcelona with every player firing power-ups: 29.9 fps on average; short
 render thread, not the GPU, so a lower resolution does not remove them). Build notes and the toolchain:
 [switch2/README.md](../switch2/README.md).
 
-No game data is included. The game files are the same as for the Switch 1 build: upstream's
-[web installer](https://chanseyisthebest.github.io/blur-nx-installer/) makes them from your own disc and title update 2.
+No game data is included. This fork's [web installer](https://brendongl.github.io/blur-nx-installer/) (choose
+**Switch 2**) makes the package from your own disc and title update 2, with this release's `blur-nx-sw2.nro`.
 
 > [!WARNING]
 > **Never start a Switch 1 NRO on a Switch 2**, including upstream's `blur-nx.nro`. On kaiHEN it gives a black screen
@@ -58,14 +58,18 @@ No game data is included. The game files are the same as for the Switch 1 build:
 
 ## Installing
 
-1. Make the game files with upstream's web installer and copy `switch/blur-nx/` to the SD card, as for a Switch 1.
-2. Build the NRO (below; no NRO is published, it is compiled from the game's own code).
-3. Put it in a folder of its own, for example `sdmc:/switch/blur-nx-sw2/blur-nx-sw2.nro`. The Homebrew Menu shows one
-   NRO per folder, and a build there reads the game files of `../blur-nx/` by itself. It writes its own `blur.toml` in
-   its folder. Do not put upstream's Switch 1 `blur-nx.nro` anywhere the Homebrew Menu would offer it
-   on the Switch 2.
-4. Start it from the Homebrew Menu under kaiHEN opened from a game (hold R while starting a game), so it has the
-   game's full memory.
+1. Open the [web installer](https://brendongl.github.io/blur-nx-installer/), choose **Switch 2**, give it your disc and
+   title update 2, and press **Create blur-nx-sw2.zip**.
+2. Extract the zip to the root of the SD card. It makes `switch/blur-nx/` (the game files, the same as for a Switch 1)
+   and `switch/blur-nx-sw2/` (`blur-nx-sw2.nro` and `deko3d_glsl.bin`). The Homebrew Menu shows one NRO per folder,
+   and the build in `blur-nx-sw2/` reads the game files of `../blur-nx/` by itself. It writes its own `blur.toml`,
+   saves, logs and shader cache in its folder. The package has no Switch 1 NRO: do not put upstream's `blur-nx.nro`
+   anywhere the Homebrew Menu would offer it on the Switch 2.
+3. Start it from the Homebrew Menu under kaiHEN opened from a game (hold R while starting a game), so it has the
+   game's full memory. The first menus and races compile the console's shaders (kept in
+   `deko3d_shaders_sw2_f*.bin`), so they can stutter briefly the first time.
+
+To build the NRO yourself instead, see below.
 
 ## Building
 

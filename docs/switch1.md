@@ -1,4 +1,4 @@
-# blur-nx 1.1.0 on Switch 1: four-player split screen at 30 fps
+# blur-nx 1.2.0 on Switch 1: four-player split screen at 30 fps
 
 This fork's Switch 1 build is upstream blur-nx 1.0.2 by ChanseyIsTheBest with changes aimed at four-player split
 screen on a docked Switch: a guarded CPU boost from inside the game, a profile-guided (PGO) and link-time-optimised
@@ -80,11 +80,14 @@ costs about 2.6 ms and is best left for one-player play; 864p is too heavy for f
 
 ## Installing
 
-1. Make the game files with upstream's [web installer](https://chanseyisthebest.github.io/blur-nx-installer/) and
-   copy them to your SD card, as in upstream's [README](../README.md#playing-it-on-the-switch).
-2. Build the NRO from this repository (below). No NRO is published: it is compiled from the game's own code.
-3. Replace `switch/blur-nx/blur-nx.nro` with yours. Keep the forwarder upstream describes (Sphaira, **39-bit** address
-   space), which gives the game four CPU cores.
+1. Open this fork's [web installer](https://brendongl.github.io/blur-nx-installer/), choose **Switch 1**, and make
+   the package from your own disc and title update 2. It takes this fork's `blur-nx.nro` from the
+   [v1.2.0 release](https://github.com/brendongl/blur-nx/releases/tag/v1.2.0).
+2. Copy it to your SD card, as in the [README](../README.md#playing-it-on-the-switch). To update an install made with
+   upstream's installer, replacing `switch/blur-nx/blur-nx.nro` with the release's is enough (keep `deko3d_shaders.bin`
+   and the rest).
+3. Start it from the forwarder upstream describes (Sphaira, **39-bit** address space), which gives the game four CPU
+   cores. To build the NRO yourself instead, see below.
 
 ## Building
 

@@ -2,7 +2,14 @@
 
 <h1 align=center>Blur: Nintendo Switch port</h1>
 
-<p align=center><b>blur-nx 1.0.2</b> · <a href="https://chanseyisthebest.github.io/blur-nx-installer/">web installer</a> · <a href="https://github.com/ChanseyIsTheBest/blur-nx/releases/tag/v1.0.2">release</a></p>
+<p align=center><b>blur-nx 1.2.0 (Switch 1 and Switch 2)</b> · <a href="https://brendongl.github.io/blur-nx-installer/">web installer</a> · <a href="https://github.com/brendongl/blur-nx/releases/tag/v1.2.0">release</a> · upstream: <a href="https://github.com/ChanseyIsTheBest/blur-nx">ChanseyIsTheBest/blur-nx</a></p>
+
+> [!TIP]
+> **Install it with the web installer: https://brendongl.github.io/blur-nx-installer/**
+>
+> Pick **Switch 1** or **Switch 2** on the page, then give it your own disc and title update 2. It makes the package in
+> your browser and takes the matching NRO from the [v1.2.0 release](https://github.com/brendongl/blur-nx/releases/tag/v1.2.0)
+> (`blur-nx.nro` for Switch 1, `blur-nx-sw2.nro` for Switch 2). **Never start the Switch 1 NRO on a Switch 2.**
 
 An unofficial port of the Xbox 360 game **Blur** (Bizarre Creations, 2010), made by static recompilation with
 [ReXGlue](https://github.com/rexglue/rexglue-sdk) and drawn by [reNut](https://github.com/masterspike52/reNut)'s
@@ -14,7 +21,7 @@ This repository contains no game files. You need your own copy of the game: the 
 > [!IMPORTANT]
 > **No game data is included, and none ever will be.** You need your own Xbox 360 disc of Blur and its title update 2.
 > The web installer and the build read your files on your own computer; what they produce is yours alone and must not
-> be shared. This fork publishes no NRO either: it contains the game's recompiled code, so you build it yourself.
+> be shared.
 
 > [!NOTE]
 > **This fork (branch `sw1-sw2`)** is ChanseyIsTheBest's blur-nx 1.0.2 with four-player split screen at 30 fps as the
@@ -32,13 +39,18 @@ This repository contains no game files. You need your own copy of the game: the 
 
 ## Playing it on the Switch
 
-1. Open the web installer: **https://chanseyisthebest.github.io/blur-nx-installer/**
-2. Give it your disc image or extracted folder, then title update 2 (its Xbox 360 package or extracted folder), and
-   press **Create blur-nx.zip**. It all runs in your browser.
-3. If you have an older blur-nx, delete its `switch/blur-nx/game_root` folder. Extract `blur-nx.zip` to the root of
-   your SD card.
-4. In **Sphaira**, find Blur, press **X**, choose **Install Forwarder**, set **Address Space** to **39-bit**, choose
-   **Create Forwarder**, and start the game from the Home Screen.
+1. Open the web installer: **https://brendongl.github.io/blur-nx-installer/** (this fork's, with a Switch 1 / Switch 2
+   choice; upstream's Switch 1 page is https://chanseyisthebest.github.io/blur-nx-installer/).
+2. Choose your console, give it your disc image or extracted folder, then title update 2 (its Xbox 360 package or
+   extracted folder), and press **Create blur-nx.zip** (Switch 1) or **Create blur-nx-sw2.zip** (Switch 2). It all
+   runs in your browser.
+3. If you have an older blur-nx, delete its `switch/blur-nx/game_root` folder. Extract the zip to the root of your SD
+   card.
+4. **Switch 1:** in **Sphaira**, find Blur, press **X**, choose **Install Forwarder**, set **Address Space** to
+   **39-bit**, choose **Create Forwarder**, and start the game from the Home Screen.
+   **Switch 2:** open kaiHEN's Homebrew Menu from a game (hold **R** while starting a game) and start
+   **Blur (Switch 2)** (`switch/blur-nx-sw2/blur-nx-sw2.nro`). Never start a Switch 1 NRO on a Switch 2: it hangs HOME
+   until the console is restarted by hand. More in [docs/switch2.md](docs/switch2.md).
 
 Features:
 
