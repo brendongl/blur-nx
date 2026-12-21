@@ -830,7 +830,12 @@ void StageSubmitCall(const void *a) {
 // of it, after the ring cleaner has its ranges, and submits it. A submit the render thread makes itself drains the
 // stage first (SubmitAndWaitLocked), the present's queue acquire waits for the last staged kick (WaitStagedKicksLocked;
 // none with renut_present_cpu_acquire), and WaitSlotLocked's wait for the frame's staged submit covers the kicks before.
-REXCVAR_DEFINE_BOOL(banjo_deko3d_stage_kick_submit, true, "Renut",
+#if defined(__SWITCH2__)  // Switch 1 only by default (the Switch 2 build runs as it was measured there)
+#define BLUR_STAGE_KICK_SUBMIT false
+#else
+#define BLUR_STAGE_KICK_SUBMIT true
+#endif
+REXCVAR_DEFINE_BOOL(banjo_deko3d_stage_kick_submit, BLUR_STAGE_KICK_SUBMIT, "Renut",
                     "Renut's renderer (deko3d, with the command stage's submit on): a kick's command list is ended and "
                     "submitted by the command stage after its last command, instead of the render thread waiting for the "
                     "stage to drain at each kick. A/B 253")

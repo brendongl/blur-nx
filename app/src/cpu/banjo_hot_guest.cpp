@@ -1219,3 +1219,16 @@ void Report() {
 
 // The hooks (tools/localize_native.py writes one BANJO_HOT_HOOK line per function of localized.txt).
 #include "hot/banjo_hot_list.inc"
+
+#if REX_PLATFORM_SWITCH2
+// blur-nx Switch 2 (docs/switch2.md): a guest address that a native turned into a host pointer past the 3 GB arena. Logged and
+// flushed, then the run ends (diagAbortWithResult), before the write lands on the heap after the arena.
+namespace banjo::hot {
+[[noreturn]] void ArenaEscape(const char* where, uint32_t a, const void* p) {
+  REXLOG_ERROR("[sw2] ARENA ESCAPE in {}: guest {:08X} -> host {} (past the arena: a translation without the "
+               "physical-view fold); stopping", where, a, p);
+  if (auto logger = spdlog::default_logger()) logger->flush();
+  diagAbortWithResult(MAKERESULT(Module_Libnx, LibnxError_BadInput));
+}
+}  // namespace banjo::hot
+#endif

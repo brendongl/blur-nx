@@ -100,7 +100,10 @@ inline uint32_t RanuraDe(uint32_t fisica) {
 // A guest word read from a hook (on Win32 the area from 0xE0000000 is 0x1000 higher, like
 // REX_PHYS_HOST_OFFSET in nfsmw_pch.h).
 inline uint32_t LeerInvitado32(const uint8_t* base, uint32_t direccion) {
-#if REX_PLATFORM_WIN32
+#if REX_PLATFORM_SWITCH2
+  const int64_t desplazamiento = direccion >= 0xC0000000u ? int64_t(0xA0000000) - int64_t(direccion & 0xE0000000u) +
+                                                               (direccion >= 0xE0000000u ? 0x1000 : 0) : 0;
+#elif REX_PLATFORM_WIN32
   const uint32_t desplazamiento = direccion >= 0xE0000000u ? 0x1000u : 0u;
 #else
   const uint32_t desplazamiento = 0u;

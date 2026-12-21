@@ -50,6 +50,16 @@ namespace plume {
     // Free memory, for the log lines that may be about running out of it: the heap's free bytes (newlib) and the
     // process's unused memory (the system's figures).
     extern "C" char *fake_heap_end; // libnx: the heap's end (sbrk grows towards it)
+#if defined(__SWITCH2__)
+    // blur-nx Switch 2: libounce's mimalloc manages the heap; newlib's break, top chunk and mallinfo do not describe it
+    // (they read as 0 room, so the memory governor stayed "low" and released textures and target images all the time).
+    }  // namespace plume
+    extern "C" {
+#include <switch2/memory/heap.h>
+    }
+    namespace plume {
+    static uint64_t sw2HeapRoom() { return heapGetFreeSize(); }
+#endif
     // Port 161 (from fnxf_xiii, its note of 2026-11-05): newlib's malloc bins (devkitA64 libc.a mallocr.c; the third word
     // is the top chunk) and lock, for the heap's room without mallinfo in the logs made while the game runs. mallinfo
     // takes the malloc lock and walks every free chunk (newlib's __malloc_update_mallinfo; fnxf_xiii: 13-20 ms with the
@@ -64,7 +74,12 @@ namespace plume {
         const size_t keepcost = top ? top[1] & ~size_t(3) : 0;
         __malloc_unlock(_REENT);
         char *brk = static_cast<char *>(sbrk(0));
+#if defined(__SWITCH2__)
+        (void)keepcost; (void)brk;
+        heapRoom = sw2HeapRoom();
+#else
         heapRoom = uint64_t(keepcost) + (fake_heap_end > brk ? uint64_t(fake_heap_end - brk) : 0);
+#endif
         uint64_t total = 0, used = 0;
         svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
         svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
@@ -73,9 +88,13 @@ namespace plume {
 
     static void memoryFigures(uint64_t &heapFree, uint64_t &processFree) {
         // Free chunks inside what malloc has taken, and what sbrk can still give.
+#if defined(__SWITCH2__)
+        heapFree = sw2HeapRoom();
+#else
         struct mallinfo mi = mallinfo();
         char *brk = static_cast<char *>(sbrk(0));
         heapFree = uint64_t(mi.fordblks) + (fake_heap_end > brk ? uint64_t(fake_heap_end - brk) : 0);
+#endif
         uint64_t total = 0, used = 0;
         svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
         svcGetInfo(&used, InfoType_UsedMemorySize, CUR_PROCESS_HANDLE, 0);
@@ -162,6 +181,9 @@ namespace plume {
         return heapFree;
     }
     uint64_t Deko3DHeapRoomBytes() {  // plume_deko3d.h
+#if defined(__SWITCH2__)
+        return sw2HeapRoom();
+#endif
         char *brk = static_cast<char *>(sbrk(0));
         return fake_heap_end > brk ? uint64_t(fake_heap_end - brk) : 0;
     }
@@ -1618,8 +1640,12 @@ namespace plume {
     // below it (the application's rule for its own spares, f7b), and kept above it (a chunk given back is made again by
     // the next texture: a 64 MB allocation and a GPU mapping).
     static bool heapRoomShort() {
+#if defined(__SWITCH2__)
+        const uint64_t room = sw2HeapRoom();
+#else
         char *brk = static_cast<char *>(sbrk(0));
         const uint64_t room = (brk && fake_heap_end > brk) ? uint64_t(fake_heap_end - brk) : 0;
+#endif
         return room < (uint64_t(256) << 20);
     }
 

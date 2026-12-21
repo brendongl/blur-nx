@@ -794,7 +794,10 @@ void SwitchInputDriver::Poll(size_t index) {
   Slot& slot = *slots_[index];
   uint64_t net_held = 0;
   HidAnalogStickState net_left{}, net_right{};
-  const bool net = index >= 1 && rex::input::switch_net_pads::Get(int(index) - 1, &net_held, &net_left, &net_right);
+  // Net pads 1-3 drive No1-No3; net pad 4 takes the handheld slot (0) so four net pads fill the game's four
+  // players even when the Switch 2 reports its attached Joy-Con as a handheld controller.
+  const int net_pad = index >= 1 && index <= 3 ? int(index) - 1 : index == 0 ? 3 : -1;
+  const bool net = net_pad >= 0 && rex::input::switch_net_pads::Get(net_pad, &net_held, &net_left, &net_right);
   if (!net) padUpdate(&slot.pad);
 
   const bool connected = net || padIsConnected(&slot.pad);

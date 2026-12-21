@@ -1,6 +1,7 @@
 /**
  * @file    gpu/guest/command_buffers.cpp
  */
+#include "renut_engine/gpu/heap_room.h"  // blur-nx Switch 2
 #include "renut_engine/gpu/guest/command_buffers.h"
 #include "renut_engine/gpu/stage_census.h"  // blur-nx (2026-11-17, the Renut audit's census)
 #include "renut_engine/gpu/host_batch.h"  // blur-nx (2026-11-18, the Renut host batch)
@@ -3816,7 +3817,7 @@ void ReleaseSpareBuffersWhenHeapShort() {
     return;
   next_ms = now + 5000;
   const char *top = static_cast<const char *>(sbrk(0));
-  const uint64_t room = (top && fake_heap_end > top) ? uint64_t(fake_heap_end - top) : 0;
+  const uint64_t room = RENUT_HEAP_ROOM(top);
   if (room >= (uint64_t(256) << 20))
     return;
   std::vector<std::unique_ptr<HostCommandBuffer>> spare;

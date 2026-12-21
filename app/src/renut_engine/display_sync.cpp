@@ -590,7 +590,12 @@ uint64_t LateSnapsAvoided() { return g_late_snaps_avoided.load(std::memory_order
 // little early was then held to the grid's next refresh: 49-50 ms frames with 15-17 ms in the limiter (Amboy 4P,
 // 2026-12-21, the slowest frames of every 10 s window). It goes at its own time instead; the display still shows each
 // image at the refresh after its present.
-REXCVAR_DEFINE_BOOL(blur_display_no_late_snap_multi, true, "Blur/Performance",
+#if defined(__SWITCH2__)  // Switch 1 only by default (the Switch 2 build runs as it was measured there)
+#define BLUR_NO_LATE_SNAP_MULTI false
+#else
+#define BLUR_NO_LATE_SNAP_MULTI true
+#endif
+REXCVAR_DEFINE_BOOL(blur_display_no_late_snap_multi, BLUR_NO_LATE_SNAP_MULTI, "Blur/Performance",
                     "banjo_display_sync_no_late_snap at a frame cap of two refreshes or more too (frame_cap 30): a "
                     "frame is never held past its own time (the previous release plus the frame) to meet the refresh "
                     "grid")

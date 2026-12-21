@@ -56,8 +56,14 @@ REXCVAR_DEFINE_BOOL(blur_renut_done_lockfree, true, "Banjo/Renut",
                     "the done waiters as atomics, taking g_mutex only to wake one (with banjo_renut_done_notify_waiters). "
                     "false: g_mutex at every batch end, as before")
     .lifecycle(rex::cvar::Lifecycle::kInitOnly);
-// pgr4-nx (2026-12-05; port 572, A/B 250): see RunRing.
-REXCVAR_DEFINE_BOOL(renut_render_hold_state_lock, true, "Renut",
+// pgr4-nx (2026-12-05; port 572, A/B 250): see RunRing. Switch 1 only by default: the Switch 2 build runs as it was
+// measured there, without the render-thread ports.
+#if defined(__SWITCH2__)
+#define BLUR_RENDER_PORT_572 false
+#else
+#define BLUR_RENDER_PORT_572 true
+#endif
+REXCVAR_DEFINE_BOOL(renut_render_hold_state_lock, BLUR_RENDER_PORT_572, "Renut",
                     "Renut's render thread keeps State().mutex from one queued item to the next when the next is "
                     "already published and locked too (at most 8 in a row). Never while it waits for an item. false: "
                     "each item takes it alone, as before")
@@ -241,7 +247,7 @@ inline bool RingReady(uint64_t pos) {
 // held every later load until that slot's line came over from the game thread's core). A stale answer only prefetches
 // the wrong lines; the test before an item runs (RingReady) stays an acquire.
 inline bool RingReadyHint(uint64_t pos) {
-  if (banjo::renut_gpu::g_ab_off_plain == 249) [[unlikely]]
+  if (!BLUR_RENDER_PORT_572 || banjo::renut_gpu::g_ab_off_plain == 249) [[unlikely]]
     return RingReady(pos);
   return g_ring[pos & (kRingSlots - 1)].seq.load(std::memory_order_relaxed) == pos + 1;
 }
@@ -378,7 +384,7 @@ void RunRing() {
       if (prefetch && RingReadyHint(pos + 1))
         PrefetchItem(g_ring[(pos + 1) & (kRingSlots - 1)].item);
       // pgr4-nx (A/B 249): the slot after the next asked for now, so that the next item's test finds it here.
-      if (prefetch && banjo::renut_gpu::g_ab_off_plain != 249)
+      if (BLUR_RENDER_PORT_572 && prefetch && banjo::renut_gpu::g_ab_off_plain != 249)
         __builtin_prefetch(&g_ring[(pos + 2) & (kRingSlots - 1)]);
       if (!batch_clock)
         g_item_start = item_start;

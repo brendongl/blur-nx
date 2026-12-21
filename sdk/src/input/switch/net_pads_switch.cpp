@@ -107,6 +107,9 @@ std::string Handle(char* line) {
   for (char* tok = std::strtok(line, " \t\r"); tok && argc < 8; tok = std::strtok(nullptr, " \t\r")) argv[argc++] = tok;
   if (argc == 0) return "err empty";
   if (!std::strcmp(argv[0], "ping")) return "ok pong net_pads";
+  // Test aid: "cvar NAME VALUE" sets a flag at run time (as the console overlay does), e.g. the texture diagnostics.
+  if (!std::strcmp(argv[0], "cvar") && argc >= 3)
+    return rex::cvar::SetFlagByName(argv[1], argv[2]) ? "ok cvar" : "err cvar";
   if (!std::strcmp(argv[0], "state")) {
     std::lock_guard<std::mutex> lock(g_mutex);
     std::string out = "ok";
@@ -192,7 +195,15 @@ void Serve(int port) {
 void Start() {
   const int port = REXCVAR_GET(input_net_pads_port);
   if (port <= 0 || g_started.exchange(true)) return;
-  std::thread([port] { Serve(port); }).detach();
+  // A Horizon thread, not std::thread: detach() throws ENOSYS there (std::terminate at start, Switch 2 run 1;
+  // banjo_hot_guest.cpp's StartBackground for the same reason). Lowest application priority, any core.
+  static ::Thread server;
+  static int server_port;
+  server_port = port;
+  if (R_FAILED(::threadCreate(&server, [](void* p) { Serve(*static_cast<int*>(p)); }, &server_port, nullptr, 128 * 1024,
+                              0x3B, -2)) ||
+      R_FAILED(::threadStart(&server)))
+    REXLOG_WARN("[net pads] the server thread could not be started");
 }
 
 bool Get(int player, uint64_t* held, HidAnalogStickState* left, HidAnalogStickState* right) {

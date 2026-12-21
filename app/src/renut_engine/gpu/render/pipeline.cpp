@@ -1,6 +1,7 @@
 /**
  * @file    gpu/render/pipeline.cpp
  */
+#include "renut_engine/gpu/heap_room.h"  // blur-nx Switch 2
 #include "renut_engine/gpu/render/pipeline.h"
 #include "renut_engine/gpu/ultimate.h"  // port 44: PlainFetchesOn (sasrt_gpu_plain_fetches)
 
@@ -1633,7 +1634,7 @@ void ReleaseIdlePrebuiltPipelines() {
 #if defined(__SWITCH__)
   {
     const char *top = static_cast<const char *>(sbrk(0));
-    const uint64_t room = (top && fake_heap_end > top) ? uint64_t(fake_heap_end - top) : 0;
+    const uint64_t room = RENUT_HEAP_ROOM(top);
     if (room >= (uint64_t(256) << 20) && !low)  // port 58: the governor's figure counts the GPU region too
       return;
   }

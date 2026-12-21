@@ -1,6 +1,7 @@
 /**
  * @file    gpu/backend/memory_report.cpp
  */
+#include "renut_engine/gpu/heap_room.h"  // blur-nx Switch 2
 #include "renut_engine/gpu/backend/memory_report.h"
 
 #include <chrono>
@@ -161,7 +162,7 @@ void MaybeReportMemory() {
                 Mb(mi.uordblks), Mb(heap), Mb(mi.arena), Mb(mi.fordblks), size_t(mi.ordblks), walk_ms, every);
     } else {
       const char *top = static_cast<const char *>(sbrk(0));
-      const uint64_t room = (top && fake_heap_end > top) ? uint64_t(fake_heap_end - top) : 0;
+      const uint64_t room = RENUT_HEAP_ROOM(top);
       const uint64_t taken = (top && top > fake_heap_start) ? uint64_t(top - fake_heap_start) : 0;
       RGPU_INFO("Memory: heap {:.0f} MB taken from it so far of {:.0f} MB, {:.0f} MB never handed out (the in-use "
                 "figures every {} reports, banjo_renut_heap_walk_every)",

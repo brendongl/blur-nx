@@ -1,6 +1,7 @@
 /**
  * @file    gpu/render/draw.cpp
  */
+#include "renut_engine/gpu/heap_room.h"  // blur-nx Switch 2
 #include "renut_engine/gpu/render/draw.h"
 #include "renut_engine/gpu/stage_census.h"  // blur-nx (2026-11-17, the Renut audit's census)
 #include "renut_engine/gpu/host_batch.h"  // blur-nx (2026-11-18, the Renut host batch)
@@ -10287,6 +10288,33 @@ bool DrawLogFrameLocked(uint64_t frame) {
   return frame <= first_frame + 1;
 }
 
+#if defined(__SWITCH2__)
+// blur-nx Switch 2 (a test aid, set at run time through the net pads' "cvar" command): pixel shader hashes (hex,
+// comma-separated) whose draws are skipped, to find the pass that draws a fault.
+REXCVAR_DEFINE_STRING(blur_sw2_diag_skip_ps, "", "Banjo/Diagnostics",
+                      "Test: pixel shader hashes (hex, comma-separated) whose draws are not drawn");
+static bool DiagSkipPsLocked(uint64_t hash) {
+  static uint64_t frame_read = ~0ull;
+  static std::vector<uint64_t> list;
+  const uint64_t frame = TextureFrameLocked();
+  if (frame != frame_read) {
+    frame_read = frame;
+    list.clear();
+    const std::string v = REXCVAR_GET(blur_sw2_diag_skip_ps);
+    for (size_t at = 0; at < v.size();) {
+      const size_t end = std::min(v.find(',', at), v.size());
+      if (end > at)
+        list.push_back(std::strtoull(v.substr(at, end - at).c_str(), nullptr, 16));
+      at = end + 1;
+    }
+  }
+  for (const uint64_t h : list)
+    if (h == hash)
+      return true;
+  return false;
+}
+#endif
+
 // banjo-nx (2026-10-18, matching RenderDoc captures of Ryujinx to the game's shaders): banjo_renut_diag_draw_log_s
 // seconds after the first draw, every draw of the next two frames: its shaders, counts, target and state, in order.
 void DrawLog(const DrawCall &call, const Geometry &geometry, const ShaderRecord *vs, const ShaderRecord *ps,
@@ -15204,7 +15232,13 @@ bool DrawStateLocked(const u8 *device_state, const DrawCall &call, const ReplayC
   SetSampleMaskLocked(cmd, device, targets);  // port 166 (banjo_deko3d_sample_mask)
   // sasrt-nx (2026-11-08, sasrt_gpu_exp_export_twice): a memexport draw drawn twice (the second writes the same bytes).
   const bool export_twice = g_ds_keys.export_twice;
-  for (int pass = 0; pass < (export_count && export_twice ? 2 : 1); ++pass) {
+#if defined(__SWITCH2__)
+  // blur-nx Switch 2 (a test aid): the draws of the pixel shaders listed in blur_sw2_diag_skip_ps are not drawn.
+  const bool skip_ps = ps && DiagSkipPsLocked(ps->hash);
+#else
+  constexpr bool skip_ps = false;
+#endif
+  for (int pass = 0; pass < (skip_ps ? 0 : export_count && export_twice ? 2 : 1); ++pass) {
   if (geometry.indexed) {
     SetIndexBuffer(cmd, geometry.index_view);
     // banjo-nx: instanced for a tessellation grid (banjo_gpu_tess_grid); 1 for every other indexed draw.
@@ -15985,7 +16019,7 @@ void AdvanceStreamCacheFrameLocked() {
 #if defined(__SWITCH__)
   {
     const char *top = static_cast<const char *>(sbrk(0));
-    const uint64_t room = (top && fake_heap_end > top) ? uint64_t(fake_heap_end - top) : 0;
+    const uint64_t room = RENUT_HEAP_ROOM(top);
     heap_short = room < (uint64_t(256) << 20);
   }
 #endif

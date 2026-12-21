@@ -18,6 +18,7 @@
 #include "me_record_table.h"
 #include "me_native_ps_no_kill.h"
 #include "me_platform_compat.h"  // banjo-nx: banjo_ring_core (RexSwitchPinCurrentThreadToCore)
+#include "../cpu/banjo_hot_common.h"  // blur-nx Switch 2: banjo::hot::Raw (the physical-view fold)
 #include "banjo_ring_split.h"  // banjo-nx: banjo_ring_decoder (step 3 of docs/d3d-full-replacement.md)
 #include "banjo_records.h"     // banjo-nx: the record format (banjo_direct_state, banjo_d3d_records)
 
@@ -775,7 +776,9 @@ std::atomic<uint64_t> g_device_draws[4] = {};
 inline void Bump(std::atomic<uint64_t>& c, uint64_t n) { c.store(c.load(std::memory_order_relaxed) + n, std::memory_order_relaxed); }
 
 inline uint8_t* Guest(uint8_t* base, uint32_t address) {
-#if defined(_WIN32)
+#if REX_PLATFORM_SWITCH2
+  return ::banjo::hot::Raw(base, address);  // the Switch 2's physical-view fold (docs/switch2.md)
+#elif defined(_WIN32)
   return base + address + (address >= 0xE0000000u ? 0x1000u : 0u);  // the SDK's 0xE0000000 view offset on Windows
 #else
   return base + address;
@@ -6395,7 +6398,9 @@ bool HasEntry(uint32_t object) {
 // 0x1000 (its 64 KB allocation granularity), so `base + address` reads the wrong bytes there. TranslateVirtual
 // applies each heap's offset.
 static const uint8_t* GuestPhysicalView(const uint8_t* base, uint32_t address) {
-#if defined(_WIN32)
+#if REX_PLATFORM_SWITCH2
+  return ::banjo::hot::Raw(const_cast<uint8_t*>(base), address);  // the Switch 2's physical-view fold (docs/switch2.md)
+#elif defined(_WIN32)
   return rex::system::kernel_state()->memory()->TranslateVirtual(address);
 #else
   return base + address;

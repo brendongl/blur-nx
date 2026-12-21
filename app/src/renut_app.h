@@ -86,7 +86,21 @@ public:
     // katamari-nx (2026-11-02, sa2-nx's design): the Switch build's fixed settings, compiled in and applied before
     // blur.toml, which holds only the player's options (a key added there still overrides these: test runs).
     std::string_view BuiltInConfig() const override {
-#if defined(BLUR_BUILTIN_CONFIG)
+#if defined(BLUR_BUILTIN_CONFIG) && REX_PLATFORM_SWITCH2
+        // blur-nx Switch 2 (2026-12-21): pushed constants (banjo_deko3d_push_constants) off there. With the pipelined
+        // updates Blur's glare chain (its bright pass, pixel shader 2D566D027F462169, and the streak passes after it)
+        // lit the whole picture, and smeared horizontal bands of it crossed the lower half of every race. Off (a ring
+        // allocation per draw), the frame matches Switch 1's and a single-player race holds 30.00 fps (render thread
+        // 10-12 ms, GPU 10.5-11.5 ms). Switch 1 keeps them on.
+        static const std::string sw2 = [] {
+            std::string text(kBlurBuiltInConfig);
+            const std::string on = "banjo_deko3d_push_constants = true";
+            if (const size_t at = text.find(on); at != std::string::npos)
+                text.replace(at, on.size(), "banjo_deko3d_push_constants = false");
+            return text;
+        }();
+        return sw2;
+#elif defined(BLUR_BUILTIN_CONFIG)
         return kBlurBuiltInConfig;
 #else
         return {};
@@ -316,6 +330,12 @@ public:
             if (!folder.empty() && std::filesystem::is_directory(extracted, ec)) {
                 paths.game_data_root = extracted;
             }
+#if REX_PLATFORM_SWITCH2
+            // blur-nx Switch 2: the build may live in its own folder (/switch/blur-nx-sw2, hbmenu shows one NRO a
+            // folder) and reads the game files of the Switch 1 install beside it.
+            const auto shared = folder.parent_path() / "blur-nx" / "game_root";
+            if (paths.game_data_root.empty() && std::filesystem::is_directory(shared, ec)) paths.game_data_root = shared;
+#endif
         }
         // blur-nx (2026-11-10, pacman-nx's form): title update 2's data files (gamedata/, loc.pak, AvatarAwards) in a
         // folder of their own, as on a console, mounted as UPDATE:. The runtime applies game_root/default.xexp itself.
@@ -326,6 +346,10 @@ public:
             if (!folder.empty() && std::filesystem::is_directory(update, ec)) {
                 paths.update_data_root = update;
             }
+#if REX_PLATFORM_SWITCH2
+            const auto shared = folder.parent_path() / "blur-nx" / "update";
+            if (paths.update_data_root.empty() && std::filesystem::is_directory(shared, ec)) paths.update_data_root = shared;
+#endif
         }
         renut::dlc::SetUserDataRoot(paths.user_data_root);  // the folder the DLC installer checks for installed ones
     }

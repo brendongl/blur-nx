@@ -760,8 +760,17 @@ u32 CreateShaderRecord(const be_u32 *function, bool pixel) {
   shader->fetch_3d_mask = Fetch3DMask(container);  // kameo-nx (2026-11-03)
   shader->export_only = !pixel && ContainerIsExportOnly(container);  // vivapinata-nx (2026-11-03)
   shader->fetch_filters = ScanFetchFilters(container);  // port 145 (tw2de_nx's, 2026-10-31)
-  if (!shader->entry)
+  if (!shader->entry) {
+#if REX_PLATFORM_SWITCH2
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1) < 12)
+      RGPU_WARN("[sw2] Create{}Shader miss {:016X}: container host+{:X} (vbase offset), sizes {:X}+{:X}",
+                pixel ? "Pixel" : "Vertex", shader->hash,
+                uintptr_t(container) - uintptr_t(detail::GuestVirtualBase()), u32(header->virtualSize),
+                u32(header->physicalSize));
+#endif
     CaptureMissingShader(container, pixel, shader->hash);
+  }
   NoteShaderSortKey(shader->self_va, shader->hash, ShaderSortableByHash(shader->hash, shader->entry, pixel));  // 2026-10-27
   PipelineShaderLoaded(shader->entry);
   // Draws before it may have found no shader at the address (FindShaderLocked).
@@ -797,6 +806,14 @@ void RegisterGuestShader(u32 shader_va, u32 physical_va, bool pixel) {
   const bool export_only = !pixel && ContainerIsExportOnly(container.data());  // vivapinata-nx (2026-11-03)
   // Captured here, where its container is at hand, only when the cache lacks it.
   const ShaderCacheEntry *const sort_entry = FindShaderEntry(hash);
+#if REX_PLATFORM_SWITCH2
+  if (!sort_entry) {
+    static std::atomic<int> told{0};
+    if (told.fetch_add(1) < 12)
+      RGPU_WARN("[sw2] XGRegister{}Shader miss {:016X}: shader {:08X} physical {:08X}, sizes {:X}+{:X}",
+                pixel ? "Pixel" : "Vertex", hash, shader_va, physical_va, virtual_size, physical_size);
+  }
+#endif
   if (!sort_entry)
     CaptureMissingShader(container.data(), pixel, hash);
   NoteShaderSortKey(shader_va, hash, ShaderSortableByHash(hash, sort_entry, pixel));  // banjo-nx (2026-10-27)

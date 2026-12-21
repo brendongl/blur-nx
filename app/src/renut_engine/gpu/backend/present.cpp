@@ -80,7 +80,12 @@ REXCVAR_DEFINE_BOOL(vivapinata_present_lut_check, false, "Banjo/Diagnostics",
 // every present for the stage's staged kick submits (a deko3d queue is one thread's at a time). The image is taken on
 // the CPU instead (dkSwapchainAcquireImage) and the queue's wait for it is put in by the thread that submits the frame,
 // right before its lists (plume::Deko3DAcquireImageOnCpu): the same queue order.
-REXCVAR_DEFINE_BOOL(renut_present_cpu_acquire, true, "Renut",
+#if defined(__SWITCH2__)  // Switch 1 only by default (the Switch 2 build runs as it was measured there)
+#define BLUR_PRESENT_CPU_ACQUIRE false
+#else
+#define BLUR_PRESENT_CPU_ACQUIRE true
+#endif
+REXCVAR_DEFINE_BOOL(renut_present_cpu_acquire, BLUR_PRESENT_CPU_ACQUIRE, "Renut",
                     "Renut's renderer (deko3d, the command stage's submit on): the present takes the swap chain's image "
                     "on the CPU and the stage's submit puts the queue's wait for it before the frame's lists, instead of "
                     "the render thread waiting for the stage's kick submits before a queue acquire. A/B 488")
@@ -580,7 +585,12 @@ void ServeCaptureLocked(VideoState &s, const PresentImage *image) {
 
 // banjo_renut_diag_show_texture: the texture to show instead of the frame, when it has a 2D host texture and slot.
 bool DiagTextureImageLocked(PresentImage &out) {
+#if defined(__SWITCH2__)
+  // blur-nx Switch 2: read each frame, so a test can change it at run time (net pads' "cvar" command).
+  const u32 va = [] {
+#else
   static const u32 va = [] {
+#endif
     const std::string v = REXCVAR_GET(banjo_renut_diag_show_texture);
     return v.empty() ? 0u : u32(std::strtoul(v.c_str(), nullptr, 16));
   }();

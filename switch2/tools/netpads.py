@@ -62,6 +62,8 @@ def main():
             time.sleep(int(args[i + 1]) / 1000); i += 2
         elif cmd == 'state':
             print(send('state')); i += 1
+        elif cmd == 'cvar':  # cvar NAME VALUE: a flag set at run time
+            print(send(f'cvar {args[i + 1]} {args[i + 2]}')); i += 3
         else:
             sys.exit(f'unknown command {cmd}')
     s.close()

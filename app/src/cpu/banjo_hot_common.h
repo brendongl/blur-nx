@@ -42,6 +42,23 @@ struct RegSkip {
 };
 
 // Guest memory with the generated code's addressing (the +0x1000 physical-range offset of the Windows host).
+// blur-nx Switch 2 (docs/switch2.md): there the physical views do not exist as mirrors: 0xC0000000 and 0xE0000000 fold onto the
+// physical memory at +0xA0000000 (0xE0000000 with its +0x1000), as REX_PHYS_HOST_OFFSET in the generated code. Without
+// it every native that touched those views (the CRT copies, the LZX decoder) wrote past the 3 GB arena: the game's
+// shader microcode read back as zeros (2282 shaders "not in the shader cache", a black screen).
+#if REX_PLATFORM_SWITCH2
+inline int64_t PhysOff(uint32_t a) {
+  return a >= 0xC0000000u ? int64_t(0xA0000000) - int64_t(a & 0xE0000000u) + (a >= 0xE0000000u ? 0x1000 : 0) : 0;
+}
+// A host address outside the arena (a translation that missed the fold) ends the run with a clear log line instead of
+// corrupting the heap after the arena.
+[[noreturn]] void ArenaEscape(const char* where, uint32_t a, const void* p);
+inline uint8_t* Raw(uint8_t* base, uint32_t a) {
+  uint8_t* p = base + a + PhysOff(a);
+  if (p - base >= int64_t(0xC0010000)) [[unlikely]] ArenaEscape("banjo::hot::Raw", a, p);
+  return p;
+}
+#else
 inline uint32_t PhysOff(uint32_t a) {
 #if REX_PLATFORM_WIN32 || (REX_PLATFORM_MAC && REX_ARCH_ARM64)
   return a >= 0xE0000000u ? 0x1000u : 0u;
@@ -51,6 +68,7 @@ inline uint32_t PhysOff(uint32_t a) {
 #endif
 }
 inline uint8_t* Raw(uint8_t* base, uint32_t a) { return base + a + PhysOff(a); }
+#endif
 
 // A stretch of guest memory.
 struct Region {

@@ -39,7 +39,30 @@ bool to_spirv(Stage stage, const char* glsl, std::vector<uint32_t>* words, std::
     shader.setEnvTarget(glslang::EShTargetSpv, glslang::EShTargetSpv_1_3);
     shader.setAutoMapLocations(true);
     const EShMessages messages = static_cast<EShMessages>(EShMsgSpvRules | EShMsgVulkanRules);
-    if (!shader.parse(GetDefaultResources(), 460, false, messages)) {
+    // Resource limits with every GLSL ES Appendix A "limitation" off (desktop GLSL rules), in both glslang layouts.
+    static const TBuiltInResource resources = [] {
+        TBuiltInResource r = *GetDefaultResources();
+        r.limits.nonInductiveForLoops = true;
+        r.limits.whileLoops = true;
+        r.limits.doWhileLoops = true;
+        r.limits.generalUniformIndexing = true;
+        r.limits.generalAttributeMatrixVectorIndexing = true;
+        r.limits.generalVaryingIndexing = true;
+        r.limits.generalSamplerIndexing = true;
+        r.limits.generalVariableIndexing = true;
+        r.limits.generalConstantMatrixVectorIndexing = true;
+        // The NRO links two glslangs: the SDK's (rexglue-sdk, older) and shaderkit's (this header). TShader::parse
+        // resolves to the SDK's, whose TBuiltInResource lacks the nine mesh/task EXT ints, so it reads its
+        // maxDualSourceDrawBuffersEXT from maxMeshOutputVerticesEXT and its 9 limit bools from
+        // maxMeshOutputPrimitivesEXT, maxMeshWorkGroupSizeX_EXT and the first byte of maxMeshWorkGroupSizeY_EXT
+        // (defaults 256, 128, 128: low bytes 0, so every ES "limitation" was on and loops like
+        // `for (...; i < 5; a = b, i++)` failed). Fill those bytes so the old layout reads true; no mesh shaders here.
+        r.maxMeshOutputPrimitivesEXT = 0x01010101;
+        r.maxMeshWorkGroupSizeX_EXT = 0x01010101;
+        r.maxMeshWorkGroupSizeY_EXT = 0x01010101;
+        return r;
+    }();
+    if (!shader.parse(&resources, 460, false, messages)) {
         *log = std::string("glslang: ") + shader.getInfoLog() + shader.getInfoDebugLog();
         return false;
     }
