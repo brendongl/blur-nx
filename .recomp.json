@@ -1,0 +1,35 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Blur",
+  "wikidata": "Q886391",
+  "system": "Xbox 360",
+  "type": "recomp",
+  "original": {
+    "revision": "Title Update 2"
+  },
+  "project": "blur-nx",
+  "status": "playable",
+  "targets": [
+    "Switch",
+    "Switch 2"
+  ],
+  "toolchain": "ReXGlue",
+  "approach": "Static recompilation, reNut renderer on deko3d",
+  "links": [
+    {
+      "label": "Web installer",
+      "url": "https://brendongl.github.io/blur-nx-installer/"
+    },
+    {
+      "label": "Upstream: blur-nx",
+      "url": "https://github.com/ChanseyIsTheBest/blur-nx"
+    }
+  ],
+  "notes": "Fork of ChanseyIsTheBest's blur-nx with four-player split screen at 30 FPS as the goal.",
+  "maintainers": [
+    {
+      "name": "brendongl",
+      "link": "https://github.com/brendongl"
+    }
+  ]
+}
